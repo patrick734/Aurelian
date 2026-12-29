@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: title, template: "%s · Aurelian" },
   description,
-  openGraph: { title, description, siteName: "Aurelian", type: "website" },
+  openGraph: { title, description, siteName: "Aurelian", type: "website", url: "/" },
   twitter: { card: "summary_large_image", title, description },
 };
 

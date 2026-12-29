@@ -6,7 +6,9 @@ const env = (v: string | undefined) => (v ?? "").trim();
 const addr = (v: string | undefined): Address | undefined => (v && isAddress(v) ? getAddress(v) : undefined);
 const d = dep as Record<string, string | number | undefined>;
 
-export const SITE_URL = (env(process.env.NEXT_PUBLIC_SITE_URL) || "http://localhost:3000").replace(/\/+$/, "");
+/** Public site URL for share cards and links: NEXT_PUBLIC_SITE_URL, else Vercel's production domain, else localhost. */
+const vercelHost = env(process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL) || env(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+export const SITE_URL = (env(process.env.NEXT_PUBLIC_SITE_URL) || (vercelHost ? `https://${vercelHost}` : "") || "http://localhost:3000").replace(/\/+$/, "");
 export const CHAIN_ID = 57073;
 export const RPC_URL = env(process.env.NEXT_PUBLIC_RPC_URL) || "https://rpc-gel.inkonchain.com";
 export const EXPLORER_URL = (env(process.env.NEXT_PUBLIC_EXPLORER_URL) || "https://explorer.inkonchain.com").replace(/\/+$/, "");
