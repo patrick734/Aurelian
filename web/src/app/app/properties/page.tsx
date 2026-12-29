@@ -83,9 +83,6 @@ function ExampleCard({ x }: { x: ExampleListing }) {
       <div className="relative h-48 overflow-hidden border-b border-edge bg-[#111112]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={x.photo} alt={`Example: ${x.summary.toLowerCase()}`} className="h-full w-full object-cover" loading="lazy" />
-        <span className="absolute top-3 left-3 rounded-full bg-black/70 px-3 py-1 text-[0.68rem] font-semibold tracking-[0.14em] text-accent-2 uppercase backdrop-blur">
-          Example · not owned
-        </span>
         <span className="absolute right-3 bottom-3 rounded-full bg-black/70 px-2.5 py-1 text-[0.66rem] tracking-[0.1em] text-accent uppercase backdrop-blur">{x.kind}</span>
       </div>
       <div className="p-5">

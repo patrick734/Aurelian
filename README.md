@@ -44,7 +44,7 @@ The site reads everything from Ink in the browser (multicall every 20 seconds). 
 
 ## Example listings
 
-The Properties page shows four example listings so visitors can see what a listing looks like. They are marked "Example · not owned" on every card, use stock photos, and their figures are made up for illustration. They live in `web/src/lib/examples.ts`, are never read from the chain and never feed into any total. Real properties come only from the `PropertyRegistry`.
+The Properties page shows four example listings so visitors can see what a listing looks like. They sit under an "Example listings" heading that says Aurelian doesn't own them, each card notes its figures are illustrative, they use stock photos, and their figures are made up. They live in `web/src/lib/examples.ts`, are never read from the chain and never feed into any total. Real properties come only from the `PropertyRegistry`.
 
 ## Deploy
 
