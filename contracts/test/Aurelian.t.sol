@@ -6,15 +6,13 @@ import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {TimelockController} from "@openzeppelin/contracts/governance/TimelockController.sol";
 
-import {AurelianToken} from "../src/AurelianToken.sol";
 import {NavOracle} from "../src/NavOracle.sol";
-import {AurelianFund} from "../src/AurelianFund.sol";
 import {PropertyRegistry} from "../src/PropertyRegistry.sol";
 import {StakedAurelian} from "../src/StakedAurelian.sol";
 import {IncomeRouter} from "../src/IncomeRouter.sol";
-import {AllowList} from "../src/AllowList.sol";
 import {AureDrop} from "../src/AureDrop.sol";
 import {AurelianGovernor} from "../src/AurelianGovernor.sol";
+import {MockAURE, FeeOnTransferToken} from "./mocks/MockAURE.sol";
 
 contract TestUSD is ERC20 {
     constructor() ERC20("Test USD", "tUSD") {}
@@ -28,58 +26,53 @@ contract TestUSD is ERC20 {
     }
 }
 
-/// Sets up the whole protocol the way the deploy script does. The fork test reuses it with real USDT0.
+/// Sets up the protocol the way the deploy script does, around a plain stand-in for the hookit.fun token.
+/// The fork test reuses it with Ink's real USDT0.
 abstract contract AurelianSetup is Test {
     IERC20 usd;
-    AurelianToken aure;
+    IERC20 aure;
     NavOracle oracle;
-    AurelianFund fund;
     PropertyRegistry registry;
     StakedAurelian staking;
     IncomeRouter router;
-    AllowList allow;
     AureDrop drop;
 
     address owner = makeAddr("owner");
     address custodian = makeAddr("custodian"); // the property company
     address treasury = makeAddr("treasury");
-    address guardian = makeAddr("guardian");
     address valuer = makeAddr("valuer");
     address alice = makeAddr("alice");
     address bob = makeAddr("bob");
-    address pool = makeAddr("pool");
-
-    uint256 constant NAV0 = 10e18; // $10.00
+    address market = makeAddr("market"); // holds the supply, as the hookit.fun pool would
 
     function deployAll(IERC20 usd_) internal {
         usd = usd_;
-        aure = new AurelianToken(usd, owner);
+        aure = new MockAURE(market, 1_000_000_000e18);
         oracle = new NavOracle(owner, 1000, 35 days);
-        staking = new StakedAurelian(aure);
-        router = new IncomeRouter(aure, staking, owner, treasury, 500, 2000, 5000);
-        fund = new AurelianFund(aure, usd, oracle, owner, custodian, address(router), guardian);
+        staking = new StakedAurelian(aure, usd);
+        router = new IncomeRouter(staking, owner, treasury, 500);
         registry = new PropertyRegistry(owner);
-        allow = new AllowList(owner);
         drop = new AureDrop(aure, owner);
 
         vm.startPrank(owner);
-        aure.setFund(address(fund));
-        aure.setDistributor(address(router), true);
-        aure.setExcluded(address(fund), true);
         router.setPayer(custodian, true);
-        fund.setFees(50, 50);
         oracle.setValuer(valuer, "Example Valuation Co.");
-        oracle.postByOwner(NAV0, keccak256("report-0"), "ipfs://report-0");
+        oracle.postByOwner(2_000_000e18, keccak256("report-0"), "ipfs://report-0");
         vm.stopPrank();
     }
 
     function give(address to, uint256 amount) internal virtual;
 
-    function buy(address who, uint256 usdAmount) internal returns (uint256 out) {
-        give(who, usdAmount);
+    /// Someone buys AURE on the market.
+    function buy(address who, uint256 amount) internal {
+        vm.prank(market);
+        aure.transfer(who, amount);
+    }
+
+    function stake(address who, uint256 amount) internal {
         vm.startPrank(who);
-        usd.approve(address(fund), usdAmount);
-        out = fund.deposit(usdAmount, 0, who);
+        aure.approve(address(staking), amount);
+        staking.stake(amount);
         vm.stopPrank();
     }
 
@@ -105,129 +98,50 @@ contract AurelianTest is AurelianSetup {
         tusd.mint(to, amount);
     }
 
-    // ------------------------------------------------------------------ mint at NAV
-
-    function test_depositAtNav() public {
-        uint256 out = buy(alice, 1000e6); // $1,000 at $10.00, 0.5% fee
-        assertEq(out, 99.5e18);
-        assertEq(aure.balanceOf(alice), 99.5e18);
-        assertEq(usd.balanceOf(custodian), 995e6);
-        assertEq(usd.balanceOf(address(router)), 5e6);
-        assertEq(fund.totalDeposited(), 1000e6);
-    }
-
-    function test_depositNeedsFreshNav() public {
-        vm.warp(block.timestamp + 36 days);
-        give(alice, 100e6);
-        vm.startPrank(alice);
-        usd.approve(address(fund), 100e6);
-        vm.expectRevert(NavOracle.NoNav.selector);
-        fund.deposit(100e6, 0, alice);
-        vm.stopPrank();
-        assertFalse(fund.isOpen());
-    }
-
-    function test_depositSlippageAndCap() public {
-        give(alice, 1000e6);
-        vm.startPrank(alice);
-        usd.approve(address(fund), 1000e6);
-        vm.expectRevert(AurelianFund.Slippage.selector);
-        fund.deposit(1000e6, 100e18, alice);
-        vm.stopPrank();
-
-        vm.prank(owner);
-        fund.setLimits(50e18, 0);
-        vm.startPrank(alice);
-        vm.expectRevert(AurelianFund.OverCap.selector);
-        fund.deposit(1000e6, 0, alice);
-        vm.stopPrank();
-    }
-
-    function test_guardianPauseExpires() public {
-        vm.prank(guardian);
-        fund.pause();
-        give(alice, 100e6);
-        vm.startPrank(alice);
-        usd.approve(address(fund), 100e6);
-        vm.expectRevert(AurelianFund.IsPaused.selector);
-        fund.deposit(100e6, 0, alice);
-        vm.warp(block.timestamp + 72 hours);
-        fund.deposit(100e6, 0, alice);
-        vm.stopPrank();
-    }
-
-    // ------------------------------------------------------------------ NAV rules
-
-    function test_valuerLimits() public {
-        vm.startPrank(valuer);
-        oracle.post(10.9e18, bytes32("r1"), "ipfs://r1"); // +9%
-        vm.expectRevert(abi.encodeWithSelector(NavOracle.ChangeTooLarge.selector, 1100));
-        oracle.post(12.1e18, bytes32("r2"), "ipfs://r2"); // +11%
-        vm.stopPrank();
-
-        vm.expectRevert(NavOracle.NotValuer.selector);
-        vm.prank(alice);
-        oracle.post(11e18, bytes32("x"), "x");
-
-        vm.prank(owner);
-        oracle.postByOwner(12.1e18, bytes32("r2"), "ipfs://r2");
-        (uint256 nav,,) = oracle.latest();
-        assertEq(nav, 12.1e18);
-        assertEq(oracle.count(), 3);
-    }
-
     // ------------------------------------------------------------------ rent
 
-    function test_rentGoesToHoldersAndStakers() public {
-        buy(alice, 1000e6); // 99.5 AURE
-        buy(bob, 3000e6); // 298.5 AURE
-        vm.startPrank(bob);
-        aure.approve(address(staking), 99.5e18);
-        staking.stake(99.5e18); // bob stakes a third of his AURE
-        vm.stopPrank();
+    function test_rentGoesToStakers() public {
+        buy(alice, 1_000e18);
+        buy(bob, 3_000e18);
+        stake(alice, 1_000e18);
+        stake(bob, 3_000e18);
 
-        payRent(1000e6);
-        // 5% management (50) to treasury; 20% of the rest (190) to stakers; 760 to all holders
-        assertEq(usd.balanceOf(treasury), 50e6);
-        // alice holds 99.5 of 398 eligible AURE (fund excluded)
-        assertApproxEqAbs(aure.claimableIncome(alice), 190e6, 2);
-        assertApproxEqAbs(aure.claimableIncome(bob), 380e6, 2);
-        assertApproxEqAbs(aure.claimableIncome(address(staking)), 190e6, 2);
+        payRent(1_000e6);
+        assertEq(usd.balanceOf(treasury), 50e6); // 5% management fee
+        assertEq(staking.totalStreamed(), 950e6);
+        IncomeRouter.Distribution memory d = router.distribution(0);
+        assertEq(d.amount, 1_000e6);
+        assertEq(d.toStakers, 950e6);
 
+        vm.warp(vm.getBlockTimestamp() + 30 days);
         vm.prank(alice);
-        assertApproxEqAbs(aure.claimIncome(alice), 190e6, 2);
-        assertApproxEqAbs(usd.balanceOf(alice), 190e6, 2);
-
-        // the staked AURE's own rent joins the 190 boost; all of it streams to bob over 30 days
-        staking.harvest();
-        vm.warp(block.timestamp + 30 days);
+        assertApproxEqAbs(staking.claim(), 237.5e6, 2);
         vm.prank(bob);
-        assertApproxEqAbs(staking.claim(), 380e6, 10);
+        assertApproxEqAbs(staking.claim(), 712.5e6, 2);
     }
 
-    function test_transferMovesFutureIncomeOnly() public {
-        buy(alice, 1000e6);
+    function test_holdersWhoDontStakeEarnNothing() public {
+        buy(alice, 1_000e18);
+        buy(bob, 1_000e18);
+        stake(bob, 1_000e18);
         payRent(100e6);
-        uint256 before = aure.claimableIncome(alice);
-        vm.prank(alice);
-        aure.transfer(bob, 50e18);
-        assertEq(aure.claimableIncome(alice), before); // earned before the transfer stays with alice
-        assertEq(aure.claimableIncome(bob), 0);
-        payRent(100e6);
-        assertApproxEqAbs(aure.claimableIncome(bob), uint256(95e6) * 50e18 / 99.5e18, 2); // bob holds 50 of 99.5
-        assertApproxEqAbs(aure.claimableIncome(alice) - before, uint256(95e6) * 49.5e18 / 99.5e18, 2);
+        vm.warp(vm.getBlockTimestamp() + 30 days);
+        assertEq(staking.earned(alice), 0);
+        assertApproxEqAbs(staking.earned(bob), 95e6, 2);
     }
 
-    function test_excludedPoolEarnsNothing() public {
-        buy(alice, 2000e6);
-        vm.prank(owner);
-        aure.setExcluded(pool, true);
-        vm.prank(alice);
-        aure.transfer(pool, 99.5e18); // half to a "pool"
-        payRent(100e6);
-        assertEq(aure.claimableIncome(pool), 0);
-        assertApproxEqAbs(aure.claimableIncome(alice), 95e6, 2); // all holders' rent goes to alice
-        assertEq(aure.excludedSupply(), 99.5e18);
+    function test_rentStreamsOver30Days() public {
+        buy(alice, 100e18);
+        stake(alice, 100e18);
+        payRent(300e6);
+        vm.warp(vm.getBlockTimestamp() + 10 days);
+        assertApproxEqAbs(staking.earned(alice), 95e6, 2); // a third of 285
+        // a late staker only shares what streams after they join
+        buy(bob, 100e18);
+        stake(bob, 100e18);
+        vm.warp(vm.getBlockTimestamp() + 20 days);
+        assertApproxEqAbs(staking.earned(alice), 95e6 + 95e6, 4);
+        assertApproxEqAbs(staking.earned(bob), 95e6, 4);
     }
 
     function test_onlyPayerSendsRent() public {
@@ -239,145 +153,123 @@ contract AurelianTest is AurelianSetup {
         vm.stopPrank();
     }
 
-    function test_feesToStakersAndTreasury() public {
-        buy(alice, 1000e6); // 5 USDT0 fee in the router
-        vm.startPrank(alice);
-        aure.approve(address(staking), 10e18);
-        staking.stake(10e18);
+    function test_rentPeriodChecked() public {
+        give(custodian, 100e6);
+        vm.startPrank(custodian);
+        usd.approve(address(router), 100e6);
+        vm.expectRevert(IncomeRouter.BadPeriod.selector);
+        router.distributeRent(100e6, 5, 5);
+        vm.expectRevert(IncomeRouter.BadPeriod.selector);
+        router.distributeRent(100e6, 1, uint64(block.timestamp + 1));
         vm.stopPrank();
-        router.distributeFees();
-        assertEq(usd.balanceOf(treasury), 2.5e6);
-        assertEq(staking.totalStreamed(), 2.5e6);
     }
 
-    // ------------------------------------------------------------------ redemptions
-
-    function test_redeemQueueInOrder() public {
-        buy(alice, 1000e6); // 99.5 AURE
-        buy(bob, 1000e6);
-        vm.startPrank(alice);
-        aure.approve(address(fund), 99.5e18);
-        fund.requestRedeem(99.5e18);
+    function test_managementFeeCapped() public {
+        vm.startPrank(owner);
+        vm.expectRevert(IncomeRouter.FeeTooHigh.selector);
+        router.setManagementFee(2001);
+        router.setManagementFee(0);
         vm.stopPrank();
-        vm.startPrank(bob);
-        aure.approve(address(fund), 99.5e18);
-        fund.requestRedeem(99.5e18);
-        vm.stopPrank();
-        assertEq(fund.queued(), 199e18);
-
-        // the custodian sends back enough for one request (995 at $10.00)
-        give(address(fund), 1000e6);
-        assertEq(fund.processRedemptions(10), 1);
-        assertEq(fund.head(), 1);
-        assertEq(fund.claimable(alice), 990.025e6); // 995 minus 0.5%
-        assertEq(fund.claimable(bob), 0);
-        assertEq(aure.totalSupply(), 99.5e18 + 99.5e18 - 99.5e18);
-
-        vm.prank(alice);
-        fund.claim();
-        assertEq(usd.balanceOf(alice), 990.025e6);
-
-        // a NAV rise is paid at the new NAV
-        vm.prank(valuer);
-        oracle.post(10.5e18, bytes32("r"), "r");
-        give(address(fund), 1100e6);
-        assertEq(fund.processRedemptions(10), 1);
-        assertEq(fund.claimable(bob), 1039.52625e6); // 99.5 * 10.5 = 1044.75, minus 0.5%
-    }
-
-    function test_cancelRedeem() public {
-        buy(alice, 1000e6);
-        vm.startPrank(alice);
-        aure.approve(address(fund), 50e18);
-        uint256 id = fund.requestRedeem(50e18);
-        fund.cancelRedeem(id);
-        vm.expectRevert(AurelianFund.AlreadyDone.selector);
-        fund.cancelRedeem(id);
-        vm.stopPrank();
-        assertEq(aure.balanceOf(alice), 99.5e18);
-        give(address(fund), 1000e6);
-        assertEq(fund.processRedemptions(10), 0); // cancelled requests are skipped
-    }
-
-    function test_queuedAureEarnsNoRent() public {
-        buy(alice, 1000e6);
-        buy(bob, 1000e6);
-        vm.startPrank(bob);
-        aure.approve(address(fund), 99.5e18);
-        fund.requestRedeem(99.5e18);
-        vm.stopPrank();
+        buy(alice, 1e18);
+        stake(alice, 1e18);
         payRent(100e6);
-        assertApproxEqAbs(aure.claimableIncome(alice), 95e6, 2);
+        assertEq(usd.balanceOf(treasury), 0);
+        assertEq(staking.totalStreamed(), 100e6);
+    }
+
+    function test_streamWaitsForStakers() public {
+        payRent(300e6); // nobody staking yet
+        vm.warp(vm.getBlockTimestamp() + 10 days);
+        buy(alice, 10e18);
+        stake(alice, 10e18);
+        vm.warp(vm.getBlockTimestamp() + 30 days);
+        vm.prank(alice);
+        assertApproxEqAbs(staking.claim(), 285e6, 10); // nothing was lost while nobody staked
     }
 
     // ------------------------------------------------------------------ staking
 
     function test_cooldown() public {
-        buy(alice, 1000e6);
-        vm.startPrank(alice);
-        aure.approve(address(staking), 50e18);
-        staking.stake(50e18);
+        buy(alice, 50e18);
+        stake(alice, 50e18);
         assertEq(staking.getVotes(alice), 50e18);
+        vm.startPrank(alice);
         staking.startCooldown(50e18);
         assertEq(staking.getVotes(alice), 0);
         vm.expectRevert(StakedAurelian.NotReady.selector);
         staking.withdraw();
-        vm.warp(block.timestamp + 7 days);
+        vm.warp(vm.getBlockTimestamp() + 7 days);
         staking.withdraw();
         vm.stopPrank();
-        assertEq(aure.balanceOf(alice), 99.5e18);
+        assertEq(aure.balanceOf(alice), 50e18);
     }
 
-    function test_streamWaitsForStakers() public {
-        give(address(this), 300e6);
-        usd.approve(address(staking), 300e6);
-        staking.addReward(300e6); // nobody staking yet
-        vm.warp(block.timestamp + 10 days);
-        buy(alice, 1000e6);
-        vm.startPrank(alice);
-        aure.approve(address(staking), 10e18);
-        staking.stake(10e18);
-        vm.warp(block.timestamp + 30 days);
-        assertApproxEqAbs(staking.claim(), 300e6, 10); // nothing was lost while nobody staked
-        vm.stopPrank();
+    function test_coolingEarnsNothing() public {
+        buy(alice, 10e18);
+        buy(bob, 10e18);
+        stake(alice, 10e18);
+        stake(bob, 10e18);
+        vm.prank(alice);
+        staking.startCooldown(10e18);
+        payRent(100e6);
+        vm.warp(vm.getBlockTimestamp() + 30 days);
+        assertEq(staking.earned(alice), 0);
+        assertApproxEqAbs(staking.earned(bob), 95e6, 2);
     }
 
     function test_stakeNotTransferable() public {
-        buy(alice, 1000e6);
+        buy(alice, 10e18);
+        stake(alice, 10e18);
         vm.startPrank(alice);
-        aure.approve(address(staking), 10e18);
-        staking.stake(10e18);
         vm.expectRevert(StakedAurelian.NonTransferable.selector);
         staking.transfer(bob, 1e18);
+        vm.expectRevert(StakedAurelian.NonTransferable.selector);
+        staking.approve(bob, 1e18);
         vm.stopPrank();
     }
 
-    // ------------------------------------------------------------------ allowlist
+    function test_feeOnTransferTokenCreditsWhatArrives() public {
+        FeeOnTransferToken fot = new FeeOnTransferToken(alice, 1_000e18);
+        StakedAurelian s = new StakedAurelian(IERC20(address(fot)), usd);
+        vm.startPrank(alice);
+        fot.approve(address(s), 100e18);
+        s.stake(100e18);
+        assertEq(s.balanceOf(alice), 99e18);
+        s.startCooldown(99e18);
+        vm.warp(vm.getBlockTimestamp() + 7 days);
+        s.withdraw();
+        vm.stopPrank();
+        assertEq(fot.balanceOf(address(s)), 0); // never short
+    }
 
-    function test_allowListWhenOn() public {
-        buy(alice, 1000e6); // before the list is on
-        vm.startPrank(owner);
-        address[] memory a = new address[](3);
-        (a[0], a[1], a[2]) = (address(fund), address(staking), alice);
-        allow.setAllowed(a, true);
-        aure.setCompliance(address(allow));
+    function test_constructorChecks() public {
+        vm.expectRevert(StakedAurelian.ZeroAddress.selector);
+        new StakedAurelian(IERC20(address(0)), usd);
+        vm.expectRevert(StakedAurelian.ZeroAddress.selector);
+        new StakedAurelian(aure, aure);
+    }
+
+    // ------------------------------------------------------------------ valuations
+
+    function test_valuerLimits() public {
+        vm.startPrank(valuer);
+        oracle.post(2_180_000e18, bytes32("r1"), "ipfs://r1"); // +9%
+        vm.expectRevert(abi.encodeWithSelector(NavOracle.ChangeTooLarge.selector, 1100));
+        oracle.post(2_419_800e18, bytes32("r2"), "ipfs://r2"); // +11%
         vm.stopPrank();
 
+        vm.expectRevert(NavOracle.NotValuer.selector);
         vm.prank(alice);
-        vm.expectRevert(AurelianToken.TransferNotAllowed.selector);
-        aure.transfer(bob, 1e18);
+        oracle.post(1e18, bytes32("x"), "x");
 
-        give(bob, 100e6);
-        vm.startPrank(bob);
-        usd.approve(address(fund), 100e6);
-        vm.expectRevert(AurelianFund.NotAllowed.selector);
-        fund.deposit(100e6, 0, bob);
-        vm.stopPrank();
-
-        vm.prank(alice);
-        aure.approve(address(staking), 1e18);
-        vm.prank(alice);
-        staking.stake(1e18); // alice -> staking is allowed
+        vm.prank(owner);
+        oracle.postByOwner(2_419_800e18, bytes32("r2"), "ipfs://r2");
+        (uint256 nav,,) = oracle.latest();
+        assertEq(nav, 2_419_800e18);
+        assertEq(oracle.count(), 3);
+        assertTrue(oracle.isFresh());
+        vm.warp(vm.getBlockTimestamp() + 36 days);
+        assertFalse(oracle.isFresh());
     }
 
     // ------------------------------------------------------------------ properties
@@ -408,15 +300,13 @@ contract AurelianTest is AurelianSetup {
     // ------------------------------------------------------------------ rewards drop
 
     function test_dropCumulative() public {
-        buy(alice, 1000e6);
-        vm.prank(alice);
-        aure.transfer(address(drop), 10e18); // stands in for the treasury funding it
+        buy(address(drop), 10e18); // stands in for the treasury funding it
         bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(bob, uint256(4e18)))));
         vm.prank(owner);
         drop.proposeRoot(leaf, "ipfs://list"); // a one-entry tree: the root is the leaf
         vm.expectRevert(AureDrop.TooEarly.selector);
         drop.activateRoot();
-        vm.warp(block.timestamp + 48 hours);
+        vm.warp(vm.getBlockTimestamp() + 48 hours);
         drop.activateRoot();
         drop.claim(bob, 4e18, new bytes32[](0));
         assertEq(aure.balanceOf(bob), 4e18);
@@ -429,32 +319,30 @@ contract AurelianTest is AurelianSetup {
     function test_governorReadsStakedVotes() public {
         TimelockController tl = new TimelockController(2 days, new address[](0), new address[](0), address(this));
         AurelianGovernor gov = new AurelianGovernor(staking, tl, 1e18);
-        buy(alice, 1000e6);
-        vm.startPrank(alice);
-        aure.approve(address(staking), 20e18);
-        staking.stake(20e18);
-        vm.stopPrank();
-        vm.warp(block.timestamp + 1);
+        buy(alice, 20e18);
+        stake(alice, 20e18);
+        vm.warp(vm.getBlockTimestamp() + 1);
         assertEq(gov.getVotes(alice, block.timestamp - 1), 20e18);
         assertEq(gov.quorum(block.timestamp - 1), 1e18); // 5% of 20
     }
 
     // ------------------------------------------------------------------ fuzz
 
-    /// Holders can never claim more rent than was paid in.
-    function testFuzz_incomeNeverOverpays(uint96 a, uint96 b, uint64 rent1, uint64 rent2, uint96 moved) public {
-        uint256 ua = bound(a, 10e6, 1e12);
-        uint256 ub = bound(b, 10e6, 1e12);
-        buy(alice, ua);
-        buy(bob, ub);
+    /// Stakers can never claim more rent than was streamed to them, and stAURE always holds enough.
+    function testFuzz_rentNeverOverpays(uint96 a, uint96 b, uint64 rent1, uint64 rent2, uint32 gap) public {
+        uint256 sa = bound(a, 1e18, 4e26);
+        uint256 sb = bound(b, 1e18, 4e26);
+        buy(alice, sa);
+        buy(bob, sb);
+        stake(alice, sa);
         payRent(bound(rent1, 1e6, 1e12));
-        uint256 m = bound(moved, 0, aure.balanceOf(alice));
-        vm.prank(alice);
-        aure.transfer(bob, m);
+        vm.warp(vm.getBlockTimestamp() + bound(gap, 0, 40 days));
+        stake(bob, sb);
         payRent(bound(rent2, 1e6, 1e12));
-        uint256 owed = aure.claimableIncome(alice) + aure.claimableIncome(bob) + aure.claimableIncome(address(staking));
-        assertLe(owed, aure.totalIncome());
-        assertGe(owed + 4, aure.totalIncome()); // rounding dust only
-        assertLe(owed, usd.balanceOf(address(aure)));
+        vm.warp(vm.getBlockTimestamp() + 31 days);
+        uint256 owed = staking.earned(alice) + staking.earned(bob);
+        assertLe(owed, staking.totalStreamed());
+        assertGe(owed + 4, staking.totalStreamed()); // rounding dust only
+        assertLe(owed, usd.balanceOf(address(staking)));
     }
 }

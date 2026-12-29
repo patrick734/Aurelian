@@ -9,7 +9,7 @@ export function SiteFooter() {
         <div>
           <Logo />
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-mute">
-            Aurelian is an independent protocol built on Ink. It is not operated by or affiliated with Ink, Kraken or any partner named on this site. Photos are illustrative unless shown with a listed property.
+            Aurelian is an independent protocol built on Ink. It is not operated by or affiliated with Ink, Kraken, hookit.fun or any partner named on this site. Photos are illustrative unless shown with a listed property.
           </p>
         </div>
         <div className="space-y-2.5 text-sm">

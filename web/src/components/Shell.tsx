@@ -13,7 +13,7 @@ import { Logo, Mark } from "./Logo";
 
 const NAV = [
   { href: "/app", label: "Overview", icon: "overview" },
-  { href: "/app/invest", label: "Invest", icon: "invest" },
+  { href: "/app/invest", label: "Get AURE", icon: "invest" },
   { href: "/app/stake", label: "Stake & Yield", icon: "stake" },
   { href: "/app/properties", label: "Properties", icon: "building" },
   { href: "/app/transparency", label: "Proof of Performance", icon: "shield" },
@@ -103,7 +103,7 @@ function Account() {
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold">{address ? "Aurelian account" : "Not connected"}</div>
         <div className="truncate text-xs text-mute">
-          {address ? short(address) : "Connect a wallet to invest"}
+          {address ? short(address) : "Connect a wallet to stake"}
         </div>
       </div>
     </div>
@@ -115,14 +115,14 @@ export function WalletBox() {
   const { address } = useWallet();
   const { position: me, protocol: p } = useData();
   if (!address) return <Connect />;
-  const nav = p?.nav?.nav ?? 0;
   return (
     <div className="flex items-center gap-4">
       <div className="panel flex items-center gap-4 !rounded-2xl px-5 py-3">
         <div>
-          <div className="text-xs text-soft">Wallet balance</div>
-          <div className="num mt-0.5 text-xl font-semibold">{me ? `${amount(me.usdt)} USDT0` : "…"}</div>
-          {me && <div className="num text-xs text-accent">{amount(me.aure + me.staked + me.cooling)} AURE{nav ? ` ≈ ${usd((me.aure + me.staked + me.cooling) * nav)}` : ""}</div>}
+          <div className="text-xs text-soft">{me ? "Your AURE" : "Connected"}</div>
+          <div className="num mt-0.5 text-xl font-semibold">{me ? `${amount(me.aure + me.staked + me.cooling)} AURE` : short(address)}</div>
+          {me && <div className="num text-xs text-accent">{amount(me.staked)} staked · {usd(me.earned)} rent to claim</div>}
+          {!me && p && <div className="text-xs text-mute">AURE launches on hookit.fun</div>}
         </div>
       </div>
       <div className="hidden sm:block">
@@ -135,8 +135,8 @@ export function WalletBox() {
 function NotDeployed() {
   return (
     <div className="panel p-10 text-center">
-      <h1 className="serif text-3xl">Aurelian isn&apos;t deployed yet</h1>
-      <p className="mt-3 text-soft">The app opens as soon as the contracts are live on Ink.</p>
+      <h1 className="serif text-3xl">Aurelian isn&apos;t live on Ink yet</h1>
+      <p className="mt-3 text-soft">The app opens as soon as the property registry is published on Ink.</p>
     </div>
   );
 }

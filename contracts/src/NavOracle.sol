@@ -4,10 +4,11 @@ pragma solidity 0.8.26;
 import {Ownable, Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 
 /// @title NavOracle
-/// @notice Net asset value of one AURE in US dollars (18 decimals: 1e18 = $1.00), posted by the
-///         fund's valuer with the hash and link of the report behind it. A valuer can move NAV by at
-///         most `maxChangeBps` per update; a bigger move needs the owner. NAV older than `maxAge`
-///         counts as stale, and the fund stops minting and redeeming until a new one is posted.
+/// @notice Net asset value of the whole Aurelian portfolio in US dollars (18 decimals: 1e18 = $1.00),
+///         posted by a named valuer with the hash and link of the report behind it. It is published for
+///         transparency: AURE is a market-priced token and is not minted or redeemed at this value.
+///         A valuer can move NAV by at most `maxChangeBps` per update; a bigger move needs the owner.
+///         NAV older than `maxAge` is shown as stale.
 contract NavOracle is Ownable2Step {
     struct Entry {
         uint128 nav;
@@ -32,7 +33,6 @@ contract NavOracle is Ownable2Step {
     error ZeroNav();
     error ChangeTooLarge(uint256 changeBps);
     error BadLimits();
-    error NoNav();
 
     constructor(address owner_, uint256 maxChangeBps_, uint256 maxAge_) Ownable(owner_) {
         _setLimits(maxChangeBps_, maxAge_);
@@ -58,12 +58,6 @@ contract NavOracle is Ownable2Step {
     function isFresh() public view returns (bool) {
         (uint256 nav, uint256 time,) = latest();
         return nav != 0 && block.timestamp <= time + maxAge;
-    }
-
-    /// @notice The latest NAV, reverting if there is none or it is stale.
-    function freshNav() external view returns (uint256 nav) {
-        if (!isFresh()) revert NoNav();
-        (nav,,) = latest();
     }
 
     // ------------------------------------------------------------------ posting

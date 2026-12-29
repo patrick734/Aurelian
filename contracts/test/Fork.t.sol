@@ -18,39 +18,28 @@ contract ForkTest is AurelianSetup {
     }
 
     function test_fork_fullCycle() public {
-        uint256 a = buy(alice, 5_000e6);
-        uint256 b = buy(bob, 15_000e6);
-        assertEq(a, 497.5e18);
-        assertEq(USDT0.balanceOf(custodian), 19_900e6);
-
-        vm.startPrank(bob);
-        aure.approve(address(staking), b / 2);
-        staking.stake(b / 2);
-        vm.stopPrank();
+        buy(alice, 25_000e18);
+        buy(bob, 75_000e18);
+        stake(alice, 25_000e18);
+        stake(bob, 75_000e18);
 
         payRent(800e6); // a month's net rent
+        assertEq(USDT0.balanceOf(treasury), 40e6); // 5% management fee
+        vm.warp(vm.getBlockTimestamp() + 30 days);
         vm.prank(alice);
-        uint256 got = aure.claimIncome(alice);
-        // 5% fee, 20% boost: holders get 608; alice holds 1/4 of eligible AURE
-        assertApproxEqAbs(got, 152e6, 2);
-
-        staking.harvest();
-        vm.warp(block.timestamp + 30 days);
+        assertApproxEqAbs(staking.claim(), 190e6, 2); // a quarter of 760
         vm.prank(bob);
-        uint256 boosted = staking.claim();
-        assertApproxEqAbs(boosted, 228e6 + 152e6, 10); // staked AURE is 37.5% of eligible: 228 of 608, plus the 152 boost
+        assertApproxEqAbs(staking.claim(), 570e6, 2);
 
-        // alice exits through the queue at a higher NAV
-        vm.prank(valuer);
-        oracle.post(10.4e18, bytes32("q2"), "ipfs://q2");
-        vm.startPrank(alice);
-        aure.approve(address(fund), a);
-        fund.requestRedeem(a);
-        vm.stopPrank();
-        give(address(fund), 6_000e6); // the custodian funds the payout
-        assertEq(fund.processRedemptions(5), 1);
+        // bob leaves; alice keeps earning everything that follows
+        vm.prank(bob);
+        staking.startCooldown(75_000e18);
+        payRent(400e6);
+        vm.warp(vm.getBlockTimestamp() + 30 days);
+        vm.prank(bob);
+        staking.withdraw();
+        assertEq(IERC20(address(aure)).balanceOf(bob), 75_000e18);
         vm.prank(alice);
-        uint256 out = fund.claim();
-        assertEq(out, 5148.13e6); // 497.5 * 10.40 = 5174, minus 0.5%
+        assertApproxEqAbs(staking.claim(), 380e6, 2);
     }
 }

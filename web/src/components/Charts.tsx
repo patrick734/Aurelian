@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 
-/** Area line chart (NAV history). Points are [time, value]. */
+/** Area line chart (valuation history). Points are [time, value]. */
 export function LineChart({ points, format, height = 220 }: { points: [number, number][]; format: (v: number) => string; height?: number }) {
   const id = useId().replace(/:/g, "");
   const [hover, setHover] = useState<number | null>(null);

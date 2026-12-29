@@ -5,7 +5,7 @@ import { SITE_URL } from "@/lib/config";
 import "./globals.css";
 
 const title = "Aurelian · Tokenized real estate on Ink";
-const description = "Own a share of income-producing buildings on Ink. Rent paid on-chain in USDT0, NAV and property reports published on-chain.";
+const description = "Rent from real buildings, on Ink. Stake $AURE to earn it in USDT0; every property, valuation and payment is published on-chain. $AURE launches on hookit.fun.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

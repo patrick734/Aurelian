@@ -3,8 +3,9 @@ import type { Distribution, Property, Protocol } from "./protocol";
 /** Figures shown on the site, all derived from on-chain data. null = not enough data to say. */
 const YEAR = 365 * 86400;
 
-export function portfolioValue(p: Pick<Protocol, "nav" | "supply">): number | null {
-  return p.nav ? p.nav.nav * p.supply : null;
+/** The latest published valuation of the whole portfolio, or else the sum of the latest property reports. */
+export function portfolioValue(p: Pick<Protocol, "nav" | "properties">): number | null {
+  return p.nav ? p.nav.nav : attestedValue(p.properties);
 }
 
 /** Properties the fund still owns. */
@@ -25,16 +26,16 @@ export function occupancy(props: Property[]): number | null {
   return latest.reduce((s, r) => s + r.occupancy * r.valuation, 0) / total;
 }
 
-/** Rent paid out to holders and stakers (after any management fee) in the last `window` seconds. */
+/** Rent paid out to stakers (after any management fee) in the last `window` seconds. */
 export function netRent(dists: Distribution[], now: number, window = YEAR): number {
-  return dists.filter((d) => d.time > now - window).reduce((s, d) => s + d.toHolders + d.toStakers, 0);
+  return dists.filter((d) => d.time > now - window).reduce((s, d) => s + d.toStakers, 0);
 }
 
 /**
  * Trailing rental yield, annualised: net rent paid over the covered periods (up to a year back),
  * scaled to a year, divided by today's portfolio value. Needs at least one payment.
  */
-export function trailingYield(p: Pick<Protocol, "distributions" | "nav" | "supply">, now: number): number | null {
+export function trailingYield(p: Pick<Protocol, "distributions" | "nav" | "properties">, now: number): number | null {
   const value = portfolioValue(p);
   const recent = p.distributions.filter((d) => d.time > now - YEAR);
   if (!value || !recent.length) return null;
@@ -44,11 +45,11 @@ export function trailingYield(p: Pick<Protocol, "distributions" | "nav" | "suppl
   return (netRent(recent, now) / covered) * YEAR / value;
 }
 
-/** Extra yield stakers earn from what is streaming now (rent boost, fees, staked AURE's own rent), annualised. */
-export function stakingStreamApr(p: Pick<Protocol, "streamRate" | "streamEnd" | "staked" | "nav">, now: number): number | null {
-  if (!p.nav || p.staked <= 0) return null;
+/** USDT0 a year that 1,000 staked AURE would receive at the rate streaming now. null = nobody staking. */
+export function rentPer1000(p: Pick<Protocol, "streamRate" | "streamEnd" | "staked">, now: number): number | null {
+  if (p.staked <= 0) return null;
   if (now >= p.streamEnd || p.streamRate <= 0) return 0;
-  return (p.streamRate * YEAR) / (p.staked * p.nav.nav);
+  return (p.streamRate * YEAR * 1000) / p.staked;
 }
 
 /** Share of owned value by property type, from the latest valuations. */

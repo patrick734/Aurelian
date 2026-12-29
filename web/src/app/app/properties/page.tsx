@@ -11,6 +11,7 @@ import { explorerAddress } from "@/lib/config";
 import { useData } from "@/lib/data";
 import { date, pct, short, usd, usdCompact } from "@/lib/format";
 import type { Property } from "@/lib/protocol";
+import { EXAMPLE_LISTINGS, type ExampleListing } from "@/lib/examples";
 
 export default function Properties() {
   const { protocol: p } = useData();
@@ -31,7 +32,7 @@ export default function Properties() {
         <div className="panel">
           <Empty title="First property coming soon">
             When the fund buys its first building it appears here with its title and company documents, their on-chain fingerprint, and each period&apos;s valuation,
-            occupancy and rent, signed by a named valuer or manager. Nothing is shown before it is real.
+            occupancy and rent, signed by a named valuer or manager.
           </Empty>
         </div>
       ) : (
@@ -46,6 +47,72 @@ export default function Properties() {
           {selected && <Detail x={selected} />}
         </>
       )}
+      <Examples />
+    </div>
+  );
+}
+
+/** Example listings: clearly marked, never mixed into the fund's real properties or totals. */
+function Examples() {
+  return (
+    <section className="mt-12">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-t border-edge pt-10">
+        <div>
+          <div className="text-[0.8rem] font-semibold tracking-[0.16em] text-accent uppercase">Example listings</div>
+          <h2 className="serif mt-2 text-4xl">What a listing will look like</h2>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-soft">
+            These are examples, not properties of the fund. Aurelian doesn&apos;t own these buildings: the photos are stock photos, and every figure is made up to show the
+            layout. None of it is a forecast of what Aurelian will buy or earn.
+          </p>
+        </div>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+        {EXAMPLE_LISTINGS.map((x, i) => (
+          <Reveal key={x.name} delay={i * 0.05}>
+            <ExampleCard x={x} />
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ExampleCard({ x }: { x: ExampleListing }) {
+  return (
+    <div className="panel h-full overflow-hidden">
+      <div className="relative h-48 overflow-hidden border-b border-edge bg-[#111112]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={x.photo} alt={`Example: ${x.summary.toLowerCase()}`} className="h-full w-full object-cover" loading="lazy" />
+        <span className="absolute top-3 left-3 rounded-full bg-black/70 px-3 py-1 text-[0.68rem] font-semibold tracking-[0.14em] text-accent-2 uppercase backdrop-blur">
+          Example · not owned
+        </span>
+        <span className="absolute right-3 bottom-3 rounded-full bg-black/70 px-2.5 py-1 text-[0.66rem] tracking-[0.1em] text-accent uppercase backdrop-blur">{x.kind}</span>
+      </div>
+      <div className="p-5">
+        <div className="serif text-2xl">{x.name}</div>
+        <div className="mt-0.5 text-sm text-mute">{x.summary}</div>
+        <div className="mt-5 grid grid-cols-3 gap-3 border-t border-edge pt-4 text-sm">
+          <div>
+            <div className="text-xs text-mute">Valuation</div>
+            <div className="num mt-1">{usdCompact(x.valuation)}</div>
+          </div>
+          <div>
+            <div className="text-xs text-mute">Net yield</div>
+            <div className="num mt-1">{pct(x.netYield * 100, 1)}</div>
+          </div>
+          <div>
+            <div className="text-xs text-mute">Occupancy</div>
+            <div className="num mt-1 flex items-center gap-2">
+              {pct(x.occupancy * 100, 0)}
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 flex items-center justify-between text-xs text-mute">
+          <span>{x.tenants}</span>
+          <Meter value={x.occupancy} />
+        </div>
+        <div className="mt-4 rounded-lg border border-edge px-3 py-2 text-[0.72rem] leading-snug text-mute">Illustrative figures for an example building. Not a forecast.</div>
+      </div>
     </div>
   );
 }

@@ -13,16 +13,14 @@ import { amount, date, pct, short, usd, usdCompact } from "@/lib/format";
 import { attestedValue, navChange, netRent, occupancy, owned, portfolioValue } from "@/lib/metrics";
 
 const CONTRACTS: [string, keyof typeof ADDR][] = [
-  ["AURE token", "aure"],
-  ["Fund (mint & redeem)", "fund"],
-  ["NAV oracle", "oracle"],
+  ["AURE token (hookit.fun)", "aure"],
+  ["Valuation oracle", "oracle"],
   ["Property registry", "registry"],
   ["Income router", "router"],
   ["stAURE staking", "staking"],
   ["Rewards drop", "drop"],
   ["Governor", "governor"],
   ["Timelock", "timelock"],
-  ["Allowlist (off unless switched on)", "allowList"],
 ];
 
 function Kpi({ icon, label, value, sub, loading }: { icon: string; label: string; value: ReactNode; sub?: ReactNode; loading?: boolean }) {
@@ -46,9 +44,9 @@ function Change({ now, before }: { now?: number; before?: number }) {
 
 const FEATURES = [
   { icon: "shield", t: "Transparent & attested", d: "Every figure comes from a report signed on-chain by a named valuer or manager." },
-  { icon: "network", t: "On-chain record", d: "Properties, NAV, rent and its split are stored on Ink and can be checked by anyone." },
+  { icon: "network", t: "On-chain record", d: "Properties, valuations, rent and where it went are stored on Ink and can be checked by anyone." },
   { icon: "doc", t: "Reports you can open", d: "Each entry links to the document behind it, with a hash so it can't be swapped." },
-  { icon: "lock", t: "Built-in limits", d: "Large NAV moves need the owner, stale NAV stops minting, and fees are capped in code." },
+  { icon: "lock", t: "Built-in limits", d: "A valuer can only move the valuation so far in one update, and the management fee is capped at 20% in code." },
 ];
 
 export default function Transparency() {
@@ -91,7 +89,7 @@ export default function Transparency() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon="chart" label="Total portfolio value" loading={!p} value={value ? <CountUp value={value} format={usdCompact} /> : "—"} sub={ch30 != null ? <Delta value={ch30} suffix="NAV, 30 days" /> : p?.nav ? `${amount(p.supply)} AURE × $${p.nav.nav.toFixed(4)}` : "No NAV yet"} />
+        <Kpi icon="chart" label="Total portfolio value" loading={!p} value={value ? <CountUp value={value} format={usdCompact} /> : "—"} sub={ch30 != null ? <Delta value={ch30} suffix="30 days" /> : p?.nav ? `Valued ${date(p.nav.time)}` : "No valuation yet"} />
         <Kpi icon="coins" label="Net rent, 12 months" loading={!p} value={rent12 ? <CountUp value={rent12} format={usdCompact} /> : "—"} sub={p ? `${p.distributions.length} payment${p.distributions.length === 1 ? "" : "s"} recorded` : ""} />
         <Kpi icon="overview" label="Average occupancy" loading={!p} value={occ != null ? <CountUp value={occ * 100} format={(n) => pct(n, 1)} /> : "—"} sub="Weighted by valuation" />
         <Kpi icon="building" label="Properties tracked" loading={!p} value={p ? String(props.length) : "—"} sub={props.length ? `${audited} of ${props.length} with attested reports` : "First property coming soon"} />
@@ -215,7 +213,7 @@ export default function Transparency() {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="panel p-6">
-          <PanelTitle title="NAV history" sub="Each valuation with the report behind it" />
+          <PanelTitle title="Valuation history" sub="Each valuation of the whole portfolio, with the report behind it" />
           {p && p.navHistory.length ? (
             <ul className="divide-y divide-edge">
               {[...p.navHistory].reverse().slice(0, 12).map((n, i, arr) => {
@@ -224,7 +222,7 @@ export default function Transparency() {
                 return (
                   <li key={n.time + i} className="flex items-center justify-between gap-3 py-3 text-sm">
                     <div>
-                      <div className="num text-base text-accent-2">${n.nav.toFixed(4)}</div>
+                      <div className="num text-base text-accent-2">{usd(n.nav, 0)}</div>
                       <div className="text-xs text-mute">{date(n.time)} · {n.byName || short(n.by)}</div>
                     </div>
                     <div className="flex items-center gap-5">
@@ -236,12 +234,12 @@ export default function Transparency() {
               })}
             </ul>
           ) : (
-            <Empty icon="chart" title="No NAV yet">The first NAV opens minting.</Empty>
+            <Empty icon="chart" title="No valuation yet">The first valuation is published once the fund owns its first building.</Empty>
           )}
         </div>
 
         <div className="panel p-6">
-          <PanelTitle title="Rent payments" sub="How each payment was shared" />
+          <PanelTitle title="Rent payments" sub="Each payment and where it went" />
           {p && p.distributions.length ? (
             <ul className="divide-y divide-edge">
               {[...p.distributions].reverse().slice(0, 12).map((d) => (
@@ -251,7 +249,7 @@ export default function Transparency() {
                     <span className="text-xs text-mute">{date(d.periodStart)} – {date(d.periodEnd)}</span>
                   </div>
                   <div className="mt-1 text-xs text-mute">
-                    Holders {usd(d.toHolders)} · Stakers {usd(d.toStakers)}{d.managementFee ? ` · Management ${usd(d.managementFee)}` : ""}
+                    Stakers {usd(d.toStakers)}{d.managementFee ? ` · Management ${usd(d.managementFee)}` : ""}
                   </div>
                 </li>
               ))}
@@ -264,18 +262,17 @@ export default function Transparency() {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="panel p-6">
-          <PanelTitle title="Fund money" sub="Where the USDT0 is" />
+          <PanelTitle title="Rent totals" sub="All time, in USDT0" />
           <div className="divide-y divide-edge">
-            <Row k="Property company wallet" v={p ? <a href={explorerAddress(p.custodian)} target="_blank" rel="noreferrer" className="text-accent hover:text-accent-2">{short(p.custodian)}</a> : "—"} />
-            <Row k="USDT0 in that wallet" v={p ? usd(p.custodianUsdt) : "—"} />
-            <Row k="Ready for redemptions" v={p ? usd(p.buffer) : "—"} />
-            <Row k="AURE waiting to be redeemed" v={p ? amount(p.queued) : "—"} />
-            <Row k="Deposited, all time" v={p ? usd(p.totalDeposited) : "—"} />
-            <Row k="Redeemed, all time" v={p ? usd(p.totalRedeemed) : "—"} />
-            <Row k="Rent paid to holders, all time" v={p ? usd(p.totalIncome) : "—"} />
-            <Row k="Streamed to stakers, all time" v={p ? usd(p.totalStreamed) : "—"} />
+            <Row k="Rent payments recorded" v={p ? String(p.distributions.length) : "—"} />
+            <Row k="Streamed to stakers" v={p ? usd(p.totalStreamed) : "—"} />
+            <Row k="Management fees" v={p ? usd(p.distributions.reduce((s, d) => s + d.managementFee, 0)) : "—"} />
+            <Row k="Management fee now" v={p && ADDR.router ? pct(p.managementBps / 100, 2) : "—"} />
+            <Row k="AURE staked" v={p && ADDR.staking ? amount(p.staked) : "—"} />
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-mute">Money spent on buildings leaves this wallet; it comes back as rent and, for redemptions, as USDT0 sent to the fund.</p>
+          <p className="mt-4 text-xs leading-relaxed text-mute">
+            Rent and staking start after AURE launches on hookit.fun and the staking contracts are deployed around it. The property registry is live now.
+          </p>
         </div>
         <div className="panel p-6">
           <PanelTitle title="Contracts" sub="All on Ink" />
@@ -284,7 +281,7 @@ export default function Transparency() {
               <Row
                 key={key}
                 k={label}
-                v={ADDR[key] ? <a href={explorerAddress(ADDR[key]!)} target="_blank" rel="noreferrer" className="text-accent hover:text-accent-2">{short(ADDR[key]!)}</a> : "—"}
+                v={ADDR[key] ? <a href={explorerAddress(ADDR[key]!)} target="_blank" rel="noreferrer" className="text-accent hover:text-accent-2">{short(ADDR[key]!)}</a> : <span className="text-mute">After the AURE launch</span>}
               />
             ))}
           </div>

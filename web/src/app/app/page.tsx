@@ -8,8 +8,8 @@ import { CountUp, Reveal } from "@/components/Motion";
 import { Photo } from "@/components/Photo";
 import { PageHead } from "@/components/Shell";
 import { Delta, Empty, PanelTitle, Stat, TxNote } from "@/components/ui";
-import { aureAbi, fundAbi, stakingAbi } from "@/lib/abi";
-import { ADDR } from "@/lib/config";
+import { stakingAbi } from "@/lib/abi";
+import { ADDR, STAKING_LIVE, TOKEN_LIVE } from "@/lib/config";
 import { useData, useNow } from "@/lib/data";
 import { date, pct, usd, usdCompact } from "@/lib/format";
 import { allocation, navChange, occupancy, owned, portfolioValue, propertyYield } from "@/lib/metrics";
@@ -31,7 +31,6 @@ export default function Overview() {
   const { address } = useWallet();
   const now = useNow(30_000);
   const { state, run } = useTx();
-  const nav = p?.nav?.nav ?? 0;
   const value = p ? portfolioValue(p) : null;
   const props = p ? owned(p.properties) : [];
   const occ = p ? occupancy(p.properties) : null;
@@ -42,14 +41,14 @@ export default function Overview() {
   const ranked = [...props].filter((x) => propertyYield(x) != null).sort((a, b) => propertyYield(b)! - propertyYield(a)!);
   const top = ranked[0] ?? props.at(-1);
   const topYield = top ? propertyYield(top) : null;
-  const toClaim = me ? me.income + me.earned + me.claimable : 0;
+  const toClaim = me?.earned ?? 0;
   const ch30 = p ? navChange(p, 30) : null;
 
   type Activity = { time: number; title: string; detail: string; icon: string };
   const activity: Activity[] = p
     ? [
         ...dists.map((d) => ({ time: d.time, title: "Rent paid", detail: usd(d.amount), icon: "coins" })),
-        ...p.navHistory.map((n) => ({ time: n.time, title: "NAV published", detail: `$${n.nav.toFixed(4)}`, icon: "chart" })),
+        ...p.navHistory.map((n) => ({ time: n.time, title: "Valuation published", detail: usdCompact(n.nav), icon: "chart" })),
         ...p.properties.map((x) => ({ time: x.listedAt, title: "Property added", detail: x.name, icon: "building" })),
       ]
         .reverse()
@@ -57,13 +56,8 @@ export default function Overview() {
         .slice(0, 4)
     : [];
 
-  const claimAll = () => {
-    const steps: { label: string; send: (w: WalletClient) => Promise<`0x${string}`> }[] = [];
-    if (me?.income) steps.push({ label: "Claim rent", send: (w) => w.writeContract({ address: ADDR.aure!, abi: aureAbi, functionName: "claimIncome", args: [address!], account: address!, chain: w.chain }) });
-    if (me?.earned) steps.push({ label: "Claim staking rewards", send: (w) => w.writeContract({ address: ADDR.staking!, abi: stakingAbi, functionName: "claim", args: [], account: address!, chain: w.chain }) });
-    if (me?.claimable) steps.push({ label: "Claim redemption", send: (w) => w.writeContract({ address: ADDR.fund!, abi: fundAbi, functionName: "claim", args: [], account: address!, chain: w.chain }) });
-    return run(steps);
-  };
+  const claimAll = () =>
+    run([{ label: "Claim rent", send: (w: WalletClient) => w.writeContract({ address: ADDR.staking!, abi: stakingAbi, functionName: "claim", args: [], account: address!, chain: w.chain }) }]);
 
   return (
     <div className="space-y-5">
@@ -74,13 +68,13 @@ export default function Overview() {
           <div className="flex items-center gap-4">
             <RingIcon name="coins" size={46} />
             <div>
-              <div className="text-sm text-soft">Ready to claim, in USDT0</div>
+              <div className="text-sm text-soft">Rent ready to claim, in USDT0</div>
               <div className="num text-2xl font-semibold text-accent">{usd(toClaim)}</div>
             </div>
           </div>
           <div>
             <button className="btn btn-accent" disabled={state.status === "wallet" || state.status === "pending"} onClick={claimAll}>
-              Claim all <Icon name="arrow" size={16} />
+              Claim <Icon name="arrow" size={16} />
             </button>
             <TxNote state={state} />
           </div>
@@ -93,7 +87,7 @@ export default function Overview() {
           icon="building"
           loading={!p}
           value={value ? <CountUp value={value} format={(n) => usd(n, 0)} /> : "—"}
-          sub={ch30 != null ? <Delta value={ch30} suffix="NAV, 30 days" /> : p?.nav ? `NAV $${nav.toFixed(4)}` : "Opens with the first NAV"}
+          sub={ch30 != null ? <Delta value={ch30} suffix="30 days" /> : p?.nav ? `Valued ${date(p.nav.time)}` : "Published with the first valuation"}
           spark={p?.navHistory.map((n) => n.nav)}
         />
         <Stat
@@ -123,17 +117,17 @@ export default function Overview() {
 
       <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
         <div className="panel p-6">
-          <PanelTitle title="Portfolio performance" sub="NAV per AURE, each point a published valuation" />
+          <PanelTitle title="Portfolio value" sub="Each point a published valuation, with its report" />
           {p && p.navHistory.length >= 2 ? (
-            <LineChart points={p.navHistory.map((n) => [n.time, n.nav])} format={(v) => `$${v.toFixed(2)}`} height={250} />
+            <LineChart points={p.navHistory.map((n) => [n.time, n.nav])} format={(v) => usdCompact(v)} height={250} />
           ) : (
-            <Empty icon="chart" title={p?.nav ? `$${nav.toFixed(4)}` : "No NAV yet"}>
-              {p?.nav ? "The chart appears after the second valuation." : "Minting opens once the first NAV is published with its report."}
+            <Empty icon="chart" title={p?.nav ? usd(p.nav.nav, 0) : "No valuation yet"}>
+              {p?.nav ? "The chart appears after the second valuation." : "The first valuation is published with its report once the fund owns its first building."}
             </Empty>
           )}
         </div>
         <div className="panel flex flex-col p-6">
-          <PanelTitle title="Yield distribution" sub="Net rent per payment, in USDT0" />
+          <PanelTitle title="Rent paid" sub="Net rent per payment, in USDT0, streamed to stakers" />
           {dists.length ? (
             <>
               <Bars
@@ -147,7 +141,9 @@ export default function Overview() {
               </div>
             </>
           ) : (
-            <Empty icon="coins" title="No rent paid yet">The first payment follows the first property. Every payment is recorded here.</Empty>
+            <Empty icon="coins" title="No rent paid yet">
+              The first payment follows the first property{STAKING_LIVE ? "" : " and the AURE launch on hookit.fun"}. Every payment is recorded here.
+            </Empty>
           )}
         </div>
       </div>
@@ -214,7 +210,7 @@ export default function Overview() {
               ))}
             </ul>
           ) : (
-            <Empty icon="clock" title="Nothing yet">NAV posts, new properties and rent payments show up here.</Empty>
+            <Empty icon="clock" title="Nothing yet">{TOKEN_LIVE ? "Valuations, new properties and rent payments show up here." : "Valuations, new properties and rent payments show up here. AURE launches on hookit.fun; the date will be announced."}</Empty>
           )}
           <Link href="/app/transparency" className="mt-5 inline-flex items-center gap-2 text-sm text-accent hover:text-accent-2">
             View all activity <Icon name="arrow" size={15} />

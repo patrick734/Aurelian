@@ -1,4 +1,4 @@
-/** Number formatting. Money from the contracts is USDT0 (6 decimals); AURE and NAV are 18 decimals. */
+/** Number formatting. Money from the contracts is USDT0 (6 decimals); AURE and valuations are 18 decimals. */
 export const n6 = (v: bigint) => Number(v) / 1e6;
 export const n18 = (v: bigint) => Number(v) / 1e18;
 

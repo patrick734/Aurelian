@@ -13,6 +13,8 @@ export const EXPLORER_URL = (env(process.env.NEXT_PUBLIC_EXPLORER_URL) || "https
 export const X_URL = env(process.env.NEXT_PUBLIC_X_URL) || "https://x.com/AurelianOnInk";
 export const DOCS_URL = env(process.env.NEXT_PUBLIC_DOCS_URL);
 export const CONTACT_EMAIL = env(process.env.NEXT_PUBLIC_CONTACT_EMAIL);
+/** hookit.fun, where $AURE launches. Set NEXT_PUBLIC_HOOKIT_URL to the token's own page once it exists. */
+export const HOOKIT_URL = env(process.env.NEXT_PUBLIC_HOOKIT_URL) || "https://hookit.fun";
 export const IPFS_GATEWAY = (env(process.env.NEXT_PUBLIC_IPFS_GATEWAY) || "https://ipfs.io/ipfs/").replace(/\/?$/, "/");
 
 export const USDT0: Address = "0x0200C29006150606B650577BBE7B6248F58470c1";
@@ -21,18 +23,20 @@ export const USDT0: Address = "0x0200C29006150606B650577BBE7B6248F58470c1";
 export const ADDR = {
   aure: addr(env(process.env.NEXT_PUBLIC_AURE)) ?? addr(d.AurelianToken as string | undefined),
   oracle: addr(env(process.env.NEXT_PUBLIC_NAV_ORACLE)) ?? addr(d.NavOracle as string | undefined),
-  fund: addr(env(process.env.NEXT_PUBLIC_FUND)) ?? addr(d.AurelianFund as string | undefined),
   registry: addr(env(process.env.NEXT_PUBLIC_REGISTRY)) ?? addr(d.PropertyRegistry as string | undefined),
   staking: addr(env(process.env.NEXT_PUBLIC_STAKING)) ?? addr(d.StakedAurelian as string | undefined),
   router: addr(env(process.env.NEXT_PUBLIC_INCOME_ROUTER)) ?? addr(d.IncomeRouter as string | undefined),
   drop: addr(env(process.env.NEXT_PUBLIC_DROP)) ?? addr(d.AureDrop as string | undefined),
   governor: addr(env(process.env.NEXT_PUBLIC_GOVERNOR)) ?? addr(d.Governor as string | undefined),
   timelock: addr(env(process.env.NEXT_PUBLIC_TIMELOCK)) ?? addr(d.Timelock as string | undefined),
-  allowList: addr(env(process.env.NEXT_PUBLIC_ALLOWLIST)) ?? addr(d.AllowList as string | undefined),
 };
 
-/** True once the core contracts are deployed and known to the site. */
-export const DEPLOYED = Boolean(ADDR.aure && ADDR.oracle && ADDR.fund && ADDR.registry && ADDR.staking && ADDR.router);
+/** True once the site knows a PropertyRegistry to read: the on-chain record of properties. */
+export const DEPLOYED = Boolean(ADDR.registry);
+/** True once $AURE has launched on hookit.fun and its address is set. */
+export const TOKEN_LIVE = Boolean(ADDR.aure);
+/** True once staking and the rent router are deployed around the launched token. */
+export const STAKING_LIVE = Boolean(ADDR.aure && ADDR.staking && ADDR.router);
 
 export const explorerAddress = (a: string) => `${EXPLORER_URL}/address/${a}`;
 export const explorerTx = (h: string) => `${EXPLORER_URL}/tx/${h}`;

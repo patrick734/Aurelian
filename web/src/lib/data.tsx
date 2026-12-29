@@ -35,7 +35,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     try {
       const p = await loadProtocol();
       setProtocol(p);
-      setPosition(address ? await loadPosition(address, p) : null);
+      setPosition(address ? await loadPosition(address) : null);
       setError(null);
     } catch (e) {
       setError((e as { shortMessage?: string }).shortMessage ?? (e as Error).message);

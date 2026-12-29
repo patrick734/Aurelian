@@ -29,7 +29,7 @@ export function LiveStats() {
         Built on <span className="serif text-2xl tracking-normal text-accent-2 normal-case">/ Ink</span>
       </div>
       {cell("Properties", props ? "Owned by the fund" : "First property coming soon", props ? <CountUp value={props} format={(n) => String(Math.round(n))} /> : "—")}
-      {cell("Portfolio value", "AURE supply × NAV", value ? <CountUp value={value} format={usdCompact} /> : "—")}
+      {cell("Portfolio value", "Latest published valuation", value ? <CountUp value={value} format={usdCompact} /> : "—")}
       {cell("Net rental yield", "Trailing, annualised", yld != null ? <CountUp value={yld * 100} format={(n) => pct(n)} /> : "—")}
     </div>
   );

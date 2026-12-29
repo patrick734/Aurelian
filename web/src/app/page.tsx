@@ -9,17 +9,17 @@ import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
 
 const STEPS = [
-  { icon: "coins", t: "Mint at NAV", d: "Deposit USDT0 and receive AURE at the fund's net asset value per token, published on-chain with the valuation report behind it." },
-  { icon: "building", t: "Rent, paid on-chain", d: "Each period's net rent arrives in USDT0 and is shared across every AURE holder by balance. Claim it whenever you like." },
-  { icon: "stake", t: "Stake for more", d: "Stake AURE as stAURE for a boosted share of rent, a share of protocol fees, and a vote on how Aurelian is run." },
-  { icon: "clock", t: "Exit through the queue", d: "Ask to redeem and your AURE joins a first-in, first-out queue, paid at the NAV current when your turn comes." },
+  { icon: "coins", t: "Get AURE", d: "AURE launches on hookit.fun, on Ink. The date will be announced; after the launch it trades at whatever price the market sets." },
+  { icon: "stake", t: "Stake it", d: "Stake AURE as stAURE. Unstaking takes a 7-day cooldown." },
+  { icon: "building", t: "Earn the rent", d: "Each period the property company sends the net rent in USDT0. It streams to stakers over 30 days, shared by how much each has staked." },
+  { icon: "vote", t: "Vote", d: "stAURE carries the votes on how Aurelian is run, through an on-chain governor and a timelock." },
 ];
 
 const PROOF = [
   { t: "Ownership", d: "Every property is listed with its title and company documents, and a fingerprint (hash) of those files, so no document can be quietly swapped." },
   { t: "Performance", d: "Named valuers and managers publish each period's valuation, occupancy, rent and costs, each with its signed report." },
-  { t: "NAV", d: "The price you mint and redeem at is posted on-chain with its report. Large moves need the owner, and stale NAV stops minting." },
-  { t: "Cash flow", d: "Every rent payment and how it was split between holders, stakers and fees is recorded on Ink, permanently." },
+  { t: "Valuations", d: "The value of the whole portfolio is posted on-chain with its report. A valuer can only move it so far in one update." },
+  { t: "Cash flow", d: "Every rent payment, the period it covers and where it went is recorded on Ink, permanently." },
 ];
 
 const PLANNED = [
@@ -29,11 +29,11 @@ const PLANNED = [
 ];
 
 const FAQ = [
-  { q: "What is AURE?", a: "A token for a share of the Aurelian property portfolio. It is only created when someone deposits USDT0 at NAV, and only destroyed when it is redeemed, so the supply follows the money in the fund. There is no presale and no team allocation of AURE." },
-  { q: "Where does the rent come from?", a: "From the tenants of the buildings the fund owns. The property company collects it, pays the running costs, and sends the net rent to Aurelian's income contract on Ink, which shares it out." },
-  { q: "Who sets the NAV?", a: "An independent valuer, named on-chain. Each NAV comes with the hash and link of the report behind it. A valuer can't move NAV by more than a set limit in one update, and if NAV isn't refreshed in time, minting and redemptions pause." },
-  { q: "How do I get my money out?", a: "Sell AURE to someone else, or join the redemption queue. Queued requests are paid in order from USDT0 the property company sets aside, at the NAV current when each one is paid." },
-  { q: "Where are the properties?", a: "Each one appears on the Properties page with its documents and reports as soon as the fund acquires it. Until then that page is empty: nothing is shown that isn't real." },
+  { q: "What is AURE?", a: "Aurelian's token. It launches on hookit.fun, on Ink; the date isn't set yet and will be announced on X. Stake AURE to receive the rent from the portfolio's buildings, paid in USDT0, and to vote on how Aurelian is run." },
+  { q: "Where does the rent come from?", a: "From the tenants of the buildings the fund owns. The property company collects it, pays the running costs, and sends the net rent to Aurelian's income contract on Ink, which streams it to everyone staking AURE." },
+  { q: "Do I earn rent just by holding AURE?", a: "No. Rent goes to staked AURE only. Stake it on the Stake & Yield page; unstaking takes 7 days." },
+  { q: "Who values the properties?", a: "Independent valuers, named on-chain. Each valuation comes with the hash and link of the report behind it, and a valuer can't move the portfolio's value by more than a set limit in one update. Valuations are published for transparency; they don't set AURE's price." },
+  { q: "Where are the properties?", a: "Each one appears on the Properties page with its documents and reports as soon as the fund acquires it. Until then that page shows marked example listings, so you can see what a listing will look like." },
 ];
 
 export default function Home() {
@@ -56,16 +56,16 @@ export default function Home() {
           </Reveal>
           <Reveal delay={0.16}>
             <p className="mt-8 max-w-xl text-lg leading-relaxed text-soft">
-              Aurelian brings fractional ownership of cash-flowing real estate on-chain. Rent is paid in USDT0, and every valuation and report is published on Ink.
+              Aurelian puts the rent from real buildings on-chain. Stake $AURE to earn it in USDT0, and check every property, valuation and payment on Ink.
             </p>
           </Reveal>
           <Reveal delay={0.24}>
             <div className="mt-10 flex flex-wrap gap-4">
-              <Link href="/app/properties" className="btn btn-line">
-                Explore properties <Icon name="arrow" size={16} />
+              <Link href="/app/invest" className="btn btn-line">
+                AURE on hookit.fun <Icon name="arrow" size={16} />
               </Link>
-              <Link href="/app/transparency" className="btn btn-ghost">
-                Proof of Performance
+              <Link href="/app/properties" className="btn btn-ghost">
+                Properties
               </Link>
             </div>
           </Reveal>
@@ -87,6 +87,7 @@ export default function Home() {
         <Reveal>
           <div className="text-[0.8rem] font-semibold tracking-[0.16em] text-accent uppercase">How it works</div>
           <h2 className="serif mt-3 text-5xl">One token. Real rent.</h2>
+          <p className="mt-4 text-soft">AURE launches on hookit.fun. Date to be announced.</p>
         </Reveal>
         <div className="mt-12 grid gap-4 lg:grid-cols-[1.05fr_1.6fr]">
           <Reveal className="hidden lg:block">

@@ -9,15 +9,13 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
-import {AurelianToken} from "./AurelianToken.sol";
-
 /// @title Staked Aurelian (stAURE)
-/// @notice Stake AURE to vote on Aurelian and to earn more of its rental income:
-///         - the staked AURE keeps earning its normal share of rent, which is added to the stream below;
-///         - stakers also get the boost share of every rent payment and a share of protocol fees.
-///         Everything arrives in USDT0 and is streamed to stakers over 30 days, so a payment made just
-///         before someone stakes isn't captured by them. stAURE can't be transferred. Unstaking takes a
-///         7-day cooldown, during which the amount earns nothing and has no votes.
+/// @notice Stake AURE to earn Aurelian's rental income and to vote on how Aurelian is run.
+///         AURE is a plain token launched on hookit.fun; this contract works with any ERC20 and relies on
+///         no hooks, votes or permit in it. Rent arrives in USDT0 from the IncomeRouter (anyone may also
+///         top up with addReward) and is streamed to stakers over 30 days, so a payment made just before
+///         someone stakes isn't captured by them. stAURE can't be transferred. Unstaking takes a 7-day
+///         cooldown, during which the amount earns nothing and has no votes.
 contract StakedAurelian is ERC20, ERC20Permit, ERC20Votes, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -25,7 +23,7 @@ contract StakedAurelian is ERC20, ERC20Permit, ERC20Votes, ReentrancyGuard {
     uint256 public constant COOLDOWN = 7 days;
     uint256 private constant ACC = 1e30;
 
-    AurelianToken public immutable aure;
+    IERC20 public immutable aure;
     IERC20 public immutable usdt0;
 
     uint256 public rate; // USDT0 per second, scaled by ACC
@@ -54,9 +52,12 @@ contract StakedAurelian is ERC20, ERC20Permit, ERC20Votes, ReentrancyGuard {
     error NotReady();
     error NonTransferable();
 
-    constructor(AurelianToken aure_) ERC20("Staked Aurelian", "stAURE") ERC20Permit("Staked Aurelian") {
+    error ZeroAddress();
+
+    constructor(IERC20 aure_, IERC20 usdt0_) ERC20("Staked Aurelian", "stAURE") ERC20Permit("Staked Aurelian") {
+        if (address(aure_) == address(0) || address(usdt0_) == address(0) || aure_ == usdt0_) revert ZeroAddress();
         aure = aure_;
-        usdt0 = aure_.income();
+        usdt0 = usdt0_;
     }
 
     // ------------------------------------------------------------------ views
@@ -81,7 +82,11 @@ contract StakedAurelian is ERC20, ERC20Permit, ERC20Votes, ReentrancyGuard {
     function stake(uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
         _checkpoint(msg.sender);
-        IERC20(address(aure)).safeTransferFrom(msg.sender, address(this), amount);
+        // count what arrived, so a token that takes a fee on transfer can't leave stAURE short
+        uint256 before = aure.balanceOf(address(this));
+        aure.safeTransferFrom(msg.sender, address(this), amount);
+        amount = aure.balanceOf(address(this)) - before;
+        if (amount == 0) revert ZeroAmount();
         if (delegates(msg.sender) == address(0)) _delegate(msg.sender, msg.sender);
         _mint(msg.sender, amount);
         emit Staked(msg.sender, amount);
@@ -105,7 +110,7 @@ contract StakedAurelian is ERC20, ERC20Permit, ERC20Votes, ReentrancyGuard {
         if (block.timestamp < u.readyAt) revert NotReady();
         delete unstakes[msg.sender];
         cooling -= u.amount;
-        IERC20(address(aure)).safeTransfer(msg.sender, u.amount);
+        aure.safeTransfer(msg.sender, u.amount);
         emit Withdrawn(msg.sender, u.amount);
     }
 
@@ -120,17 +125,11 @@ contract StakedAurelian is ERC20, ERC20Permit, ERC20Votes, ReentrancyGuard {
 
     // ------------------------------------------------------------------ rewards
 
-    /// @notice Adds `amount` USDT0 from the caller to the stream (rent boost, fees, or anyone's top-up).
+    /// @notice Adds `amount` USDT0 from the caller to the stream (rent from the IncomeRouter, or anyone's top-up).
     function addReward(uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
         usdt0.safeTransferFrom(msg.sender, address(this), amount);
         _addToStream(msg.sender, amount);
-    }
-
-    /// @notice Collects the rent earned by the AURE staked here and adds it to the stream. Anyone can call it.
-    function harvest() external nonReentrant returns (uint256 amount) {
-        amount = aure.claimIncome(address(this));
-        if (amount > 0) _addToStream(address(aure), amount);
     }
 
     // ------------------------------------------------------------------ internals

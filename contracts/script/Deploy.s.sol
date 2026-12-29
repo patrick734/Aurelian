@@ -5,33 +5,31 @@ import {Script, console2} from "forge-std/Script.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {TimelockController} from "@openzeppelin/contracts/governance/TimelockController.sol";
 
-import {AurelianToken} from "../src/AurelianToken.sol";
 import {NavOracle} from "../src/NavOracle.sol";
-import {AurelianFund} from "../src/AurelianFund.sol";
 import {PropertyRegistry} from "../src/PropertyRegistry.sol";
 import {StakedAurelian} from "../src/StakedAurelian.sol";
 import {IncomeRouter} from "../src/IncomeRouter.sol";
-import {AllowList} from "../src/AllowList.sol";
 import {AureDrop} from "../src/AureDrop.sol";
 import {AurelianGovernor} from "../src/AurelianGovernor.sol";
 
-/// @notice Deploys all of Aurelian in one go and writes the addresses to deployments/<chain>.json.
+/// @notice Deploys Aurelian around the $AURE token launched on hookit.fun, and writes the addresses to
+/// deployments/<chain>.json. Run it once $AURE exists:
 ///   CONFIG=config/mainnet.json forge script script/Deploy.s.sol --rpc-url ink --broadcast --account <name>
+/// `addresses.aure` is the hookit.fun token. `addresses.registry` is the PropertyRegistry already on
+/// Ink (it has no link to the token, so it is kept); leave it zero to deploy a new one.
 /// The deployer wires everything up, then hands ownership to `addresses.owner`, which must call
 /// acceptOwnership() on each contract (printed at the end) unless it is the deployer itself.
-/// No NAV is posted and no property is listed: minting stays closed until the owner posts the first NAV.
 contract Deploy is Script {
     struct Out {
-        AurelianToken aure;
+        IERC20 aure;
         NavOracle oracle;
-        AurelianFund fund;
         PropertyRegistry registry;
         StakedAurelian staking;
         IncomeRouter router;
-        AllowList allow;
         AureDrop drop;
         TimelockController timelock;
         AurelianGovernor governor;
+        bool newRegistry;
     }
 
     string internal cfg;
@@ -49,6 +47,9 @@ contract Deploy is Script {
         address owner = a(".addresses.owner");
         require(owner != address(0) && a(".addresses.custodian") != address(0) && a(".addresses.treasury") != address(0), "fill in addresses");
         require(a(".addresses.usdt0").code.length > 0, "USDT0 not found on this chain");
+        require(a(".addresses.aure").code.length > 0, "set addresses.aure to the hookit.fun $AURE token");
+        address reg = a(".addresses.registry");
+        require(reg == address(0) || reg.code.length > 0, "addresses.registry has no code on this chain");
 
         vm.startBroadcast();
         (, address me,) = vm.readCallers();
@@ -60,39 +61,24 @@ contract Deploy is Script {
     }
 
     function deploy(address me) internal returns (Out memory o) {
-        IERC20 usdt0 = IERC20(a(".addresses.usdt0"));
-        o.aure = new AurelianToken(usdt0, me);
+        o.aure = IERC20(a(".addresses.aure"));
         o.oracle = new NavOracle(me, u(".nav.maxChangeBps"), u(".nav.maxAgeSeconds"));
-        o.staking = new StakedAurelian(o.aure);
-        o.router = new IncomeRouter(
-            o.aure, o.staking, me, a(".addresses.treasury"), u(".income.managementBps"), u(".income.boostBps"), u(".income.stakerFeeBps")
-        );
-        o.fund = new AurelianFund(
-            o.aure, usdt0, o.oracle, me, a(".addresses.custodian"), address(o.router), a(".addresses.guardian")
-        );
-        o.registry = new PropertyRegistry(me);
-        o.allow = new AllowList(me);
+        o.staking = new StakedAurelian(o.aure, IERC20(a(".addresses.usdt0")));
+        o.router = new IncomeRouter(o.staking, me, a(".addresses.treasury"), u(".income.managementBps"));
+        address reg = a(".addresses.registry");
+        o.newRegistry = reg == address(0);
+        o.registry = o.newRegistry ? new PropertyRegistry(me) : PropertyRegistry(reg);
         o.drop = new AureDrop(o.aure, me);
 
-        o.aure.setFund(address(o.fund));
-        o.aure.setDistributor(address(o.router), true);
-        o.aure.setExcluded(address(o.fund), true); // the redemption queue
-        o.aure.setExcluded(address(o.drop), true); // rewards waiting to be claimed
         o.router.setPayer(a(".addresses.custodian"), true);
-        o.fund.setFees(u(".fund.mintFeeBps"), u(".fund.redeemFeeBps"));
-        o.fund.setLimits(u(".fund.supplyCap"), u(".fund.minDeposit"));
 
         address valuer = a(".nav.valuer");
         if (valuer != address(0)) {
             string memory name = vm.parseJsonString(cfg, ".nav.valuerName");
             o.oracle.setValuer(valuer, name);
-            o.registry.setAttester(valuer, name);
+            if (o.registry.owner() == me) o.registry.setAttester(valuer, name);
+            else console2.log("Registry owner: call setAttester(valuer, name) on the PropertyRegistry");
         }
-
-        // protocol contracts are pre-approved in case the allowlist is ever switched on
-        address[] memory ok = new address[](4);
-        (ok[0], ok[1], ok[2], ok[3]) = (address(o.fund), address(o.staking), address(o.drop), address(o.router));
-        o.allow.setAllowed(ok, true);
 
         // governance: stAURE votes, a timelock that anyone can execute once it has passed
         address[] memory none = new address[](0);
@@ -106,12 +92,9 @@ contract Deploy is Script {
 
     function handOver(Out memory o, address me, address owner) internal {
         if (owner == me) return;
-        o.aure.transferOwnership(owner);
         o.oracle.transferOwnership(owner);
-        o.fund.transferOwnership(owner);
-        o.registry.transferOwnership(owner);
+        if (o.newRegistry) o.registry.transferOwnership(owner);
         o.router.transferOwnership(owner);
-        o.allow.transferOwnership(owner);
         o.drop.transferOwnership(owner);
     }
 
@@ -119,11 +102,9 @@ contract Deploy is Script {
         string memory k = "d";
         vm.serializeAddress(k, "AurelianToken", address(o.aure));
         vm.serializeAddress(k, "NavOracle", address(o.oracle));
-        vm.serializeAddress(k, "AurelianFund", address(o.fund));
         vm.serializeAddress(k, "PropertyRegistry", address(o.registry));
         vm.serializeAddress(k, "StakedAurelian", address(o.staking));
         vm.serializeAddress(k, "IncomeRouter", address(o.router));
-        vm.serializeAddress(k, "AllowList", address(o.allow));
         vm.serializeAddress(k, "AureDrop", address(o.drop));
         vm.serializeAddress(k, "Timelock", address(o.timelock));
         vm.serializeAddress(k, "Governor", address(o.governor));
@@ -132,7 +113,6 @@ contract Deploy is Script {
         string memory path = string.concat("deployments/", vm.envOr("DEPLOY_NAME", vm.toString(block.chainid)), ".json");
         vm.writeJson(json, path);
         console2.log("wrote", path);
-        console2.log("Owner: call acceptOwnership() on AURE, NavOracle, Fund, Registry, IncomeRouter, AllowList, AureDrop");
-        console2.log("Then post the first NAV with NavOracle.postByOwner(nav, reportHash, reportURI) to open minting.");
+        console2.log("Owner: call acceptOwnership() on NavOracle, IncomeRouter, AureDrop (and PropertyRegistry if new)");
     }
 }

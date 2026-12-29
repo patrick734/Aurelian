@@ -7,11 +7,11 @@ import { Icon, RingIcon } from "@/components/Icon";
 import { CountUp } from "@/components/Motion";
 import { PageHead } from "@/components/Shell";
 import { AmountInput, PanelTitle, Row, TxNote } from "@/components/ui";
-import { aureAbi, stakingAbi } from "@/lib/abi";
-import { ADDR } from "@/lib/config";
+import { erc20Abi, stakingAbi } from "@/lib/abi";
+import { ADDR, HOOKIT_URL, STAKING_LIVE } from "@/lib/config";
 import { useData, useNow } from "@/lib/data";
 import { amount, duration, parseUnitsSafe, pct, usd } from "@/lib/format";
-import { stakingStreamApr, trailingYield } from "@/lib/metrics";
+import { rentPer1000, trailingYield } from "@/lib/metrics";
 import { useTx } from "@/lib/tx";
 import { useWallet } from "@/lib/wallet";
 
@@ -23,12 +23,10 @@ export default function Stake() {
   const [tab, setTab] = useState<"stake" | "unstake">("stake");
   const [text, setText] = useState("");
 
-  const nav = p?.nav?.nav ?? 0;
-  const base = p ? trailingYield(p, now) : null;
-  const stream = p ? stakingStreamApr(p, now) : null;
-  const total = base != null || stream != null ? (base ?? 0) + (stream ?? 0) : null;
+  const per1000 = p ? rentPer1000(p, now) : null;
+  const portfolioYield = p ? trailingYield(p, now) : null;
   const share = me && p && p.staked > 0 ? me.staked / p.staked : 0;
-  const monthly = me && total != null ? (me.staked * nav * total) / 12 : null;
+  const monthly = me && p && p.staked > 0 && p.streamEnd > now ? (p.streamRate * 30 * 86400 * me.staked) / p.staked : me ? 0 : null;
 
   const raw = parseUnitsSafe(text, 18);
   const max = tab === "stake" ? me?.aureRaw : me?.stakedRaw;
@@ -41,45 +39,57 @@ export default function Stake() {
     const steps: { label: string; send: (w: WalletClient) => Promise<`0x${string}`> }[] = [];
     if (tab === "stake") {
       if ((me?.allowStake ?? 0n) < raw)
-        steps.push({ label: "Approve AURE", send: (w) => w.writeContract({ address: ADDR.aure!, abi: aureAbi, functionName: "approve", args: [ADDR.staking!, raw], account: address, chain: w.chain }) });
+        steps.push({ label: "Approve AURE", send: (w) => w.writeContract({ address: ADDR.aure!, abi: erc20Abi, functionName: "approve", args: [ADDR.staking!, raw], account: address, chain: w.chain }) });
       steps.push({ label: "Stake", send: (w) => w.writeContract({ address: ADDR.staking!, abi: stakingAbi, functionName: "stake", args: [raw], account: address, chain: w.chain }) });
     } else {
       steps.push({ label: "Start cooldown", send: (w) => w.writeContract({ address: ADDR.staking!, abi: stakingAbi, functionName: "startCooldown", args: [raw], account: address, chain: w.chain }) });
     }
     if (await run(steps)) setText("");
   };
-  const call = (label: string, functionName: "withdraw" | "claim" | "harvest") =>
+  const call = (label: string, functionName: "withdraw" | "claim") =>
     run([{ label, send: (w) => w.writeContract({ address: ADDR.staking!, abi: stakingAbi, functionName, args: [], account: address!, chain: w.chain }) }]);
-  const claimRent = () =>
-    run([{ label: "Claim rent", send: (w) => w.writeContract({ address: ADDR.aure!, abi: aureAbi, functionName: "claimIncome", args: [address!], account: address!, chain: w.chain }) }]);
 
   return (
     <div>
-      <PageHead title="Stake & Yield" sub="Stake AURE for a boosted share of rent, a share of fees, and a vote." />
+      <PageHead title="Stake & Yield" sub="Stake AURE to earn the portfolio's rent in USDT0, and a vote on how Aurelian is run." />
+      {!STAKING_LIVE && (
+        <div className="panel mb-5 flex flex-col items-start justify-between gap-4 !border-accent/40 p-5 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-4">
+            <RingIcon name="clock" size={46} />
+            <div>
+              <div className="font-semibold">Staking opens after AURE launches on hookit.fun</div>
+              <div className="text-sm text-soft">The launch date will be announced. Nothing can be staked before then.</div>
+            </div>
+          </div>
+          <a href={HOOKIT_URL} target="_blank" rel="noreferrer" className="btn btn-line">
+            hookit.fun <Icon name="external" size={15} />
+          </a>
+        </div>
+      )}
       <div className="grid gap-5 xl:grid-cols-[1.1fr_1fr]">
         <div className="space-y-5">
           <div className="panel panel-accent p-7">
             <div className="flex items-center gap-3">
               <Icon name="stake" className="text-accent" />
-              <span className="text-[0.82rem] font-semibold tracking-[0.14em] uppercase">stAURE yield</span>
+              <span className="text-[0.82rem] font-semibold tracking-[0.14em] uppercase">Rent to stakers</span>
             </div>
             <div className="serif mt-4 text-[5.2rem] leading-none text-accent">
-              {total != null ? <CountUp value={total * 100} format={(n) => pct(n)} /> : "—"}
-              {total != null && <span className="ml-3 text-3xl text-accent-2">APR</span>}
+              {per1000 != null ? <CountUp value={per1000} format={(n) => usd(n)} /> : "—"}
+              {per1000 != null && <span className="ml-3 text-3xl text-accent-2">/ yr</span>}
             </div>
             <p className="mt-4 max-w-md text-sm text-soft">
-              {total != null
-                ? "Rent yield over the last year plus what is streaming to stakers now. It moves with the rent the buildings actually pay."
-                : "Shown once rent has been paid. It is worked out only from payments already made."}
+              {per1000 != null
+                ? "USDT0 a year for every 1,000 AURE staked, at the rate streaming now. It moves with the rent the buildings actually pay and with how much is staked."
+                : "Shown once AURE is staked and rent has been paid. It is worked out only from payments already made."}
             </p>
             <div className="mt-6 grid gap-4 border-t border-edge pt-5 sm:grid-cols-2">
               <div>
-                <div className="label">Rent yield (all holders)</div>
-                <div className="num mt-1 text-xl">{base != null ? pct(base * 100) : "—"}</div>
+                <div className="label">Portfolio net rental yield</div>
+                <div className="num mt-1 text-xl">{portfolioYield != null ? pct(portfolioYield * 100) : "—"}</div>
               </div>
               <div>
-                <div className="label">Staker stream now</div>
-                <div className="num mt-1 text-xl">{stream != null ? pct(stream * 100) : "—"}</div>
+                <div className="label">AURE staked</div>
+                <div className="num mt-1 text-xl">{p && p.staked > 0 ? amount(p.staked, 0) : "—"}</div>
               </div>
             </div>
           </div>
@@ -89,7 +99,6 @@ export default function Stake() {
             <div className="serif text-5xl">
               {me ? amount(me.staked) : "—"} <span className="text-2xl text-accent-2">stAURE</span>
             </div>
-            {me && nav > 0 && <div className="mt-1 text-sm text-mute">≈ {usd(me.staked * nav)}</div>}
             <div className="mt-6 grid grid-cols-2 gap-4 border-t border-edge pt-5 sm:grid-cols-4">
               <Mini icon="overview" k="Share of pool" v={me ? pct(share * 100) : "—"} />
               <Mini icon="vote" k="Votes" v={me ? amount(me.votes, 0) : "—"} />
@@ -99,7 +108,7 @@ export default function Stake() {
           </div>
 
           <div className="panel p-7">
-            <PanelTitle title="Monthly rent at today's rates" sub="Your staked AURE × NAV × the yield above, divided by 12. Changes as rent changes." />
+            <PanelTitle title="Your rent over the next 30 days" sub="Your share of what is streaming to stakers now. Changes as rent and staking change." />
             <div className="serif text-5xl text-accent-2">{monthly != null ? usd(monthly) : "—"}</div>
             <div className="mt-5 divide-y divide-edge border-t border-edge">
               <Row k="Streaming to stakers now" v={p ? `${usd(p.streamRate * 30 * 86400)} / 30 days` : "—"} />
@@ -131,7 +140,7 @@ export default function Stake() {
               {!address ? (
                 <Connect />
               ) : (
-                <button className="btn btn-accent w-full !py-4 text-base" disabled={!raw || tooBig || busy} onClick={go}>
+                <button className="btn btn-accent w-full !py-4 text-base" disabled={!STAKING_LIVE || !raw || tooBig || busy} onClick={go}>
                   {busy ? "Working…" : tooBig ? "Amount too high" : tab === "stake" ? "Stake AURE" : "Start 7-day cooldown"} <Icon name="arrow" size={17} />
                 </button>
               )}
@@ -152,22 +161,13 @@ export default function Stake() {
           </div>
 
           <div className="panel p-7">
-            <PanelTitle title="Your rewards" sub="Both paid in USDT0" />
-            <div className="flex items-center justify-between gap-3 border-b border-edge pb-4">
+            <PanelTitle title="Your rent" sub="Paid in USDT0" />
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <div className="label">Staking rewards</div>
+                <div className="label">Ready to claim</div>
                 <div className="serif mt-1 text-3xl text-accent-2">{usd(me?.earned ?? 0)}</div>
               </div>
-              <button className="btn btn-accent" disabled={!me?.earned || busy} onClick={() => call("Claim rewards", "claim")}>
-                Claim
-              </button>
-            </div>
-            <div className="flex items-center justify-between gap-3 pt-4">
-              <div>
-                <div className="label">Rent on unstaked AURE</div>
-                <div className="serif mt-1 text-3xl text-accent-2">{usd(me?.income ?? 0)}</div>
-              </div>
-              <button className="btn btn-ghost" disabled={!me?.income || busy} onClick={claimRent}>
+              <button className="btn btn-accent" disabled={!me?.earned || busy} onClick={() => call("Claim rent", "claim")}>
                 Claim
               </button>
             </div>
@@ -176,11 +176,8 @@ export default function Stake() {
           <div className="panel flex items-center gap-4 p-6">
             <RingIcon name="building" />
             <div className="flex-1 text-sm text-soft">
-              Staked AURE keeps earning its own rent. Anyone can move it into the staker stream; it happens automatically with each payment too.
+              Rent streams over 30 days from each payment, so someone staking just before a payment can&apos;t take it all. AURE in a wallet, or in cooldown, earns no rent.
             </div>
-            <button className="btn btn-ghost" disabled={busy || !address} onClick={() => call("Collect staked rent", "harvest")}>
-              Collect
-            </button>
           </div>
         </div>
       </div>
