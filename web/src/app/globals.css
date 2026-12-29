@@ -1,0 +1,209 @@
+@import "tailwindcss";
+@import "@fontsource-variable/playfair-display";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource/cinzel/500.css";
+@import "@fontsource/cinzel/600.css";
+
+@theme {
+  --color-ink: #0c0c0d;
+  --color-panel: #141415;
+  --color-panel-2: #1a1a1c;
+  --color-edge: #29292c;
+  --color-edge-2: #38383c;
+  --color-text: #f2efe9;
+  --color-soft: #bdb9b1;
+  --color-mute: #8c8982;
+  /* Verdigris: the patina copper takes on over decades on roofs, domes and landmarks. */
+  --color-accent: #4cb7ae;
+  --color-accent-2: #9fded6;
+  --color-accent-3: #2b7a73;
+  --color-accent-4: #1f5550;
+  --color-up: #a5cf6a;
+  --color-down: #e5806d;
+
+  --font-serif: "Playfair Display Variable", "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-brand: "Cinzel", "Playfair Display Variable", Georgia, serif;
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100dvh;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+@layer components {
+.serif {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.brand {
+  font-family: var(--font-brand);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-mute);
+  font-weight: 600;
+}
+
+.accent {
+  color: var(--color-accent);
+}
+
+/* panels: flat charcoal with a hairline edge and a faint top light, as in the mockups */
+.panel {
+  background: linear-gradient(180deg, var(--color-panel-2), var(--color-panel));
+  border: 1px solid var(--color-edge);
+  border-radius: 16px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -30px rgba(0, 0, 0, 0.9);
+}
+
+.icon-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+}
+
+.photo-shade {
+  background: linear-gradient(180deg, rgba(12, 12, 13, 0) 35%, rgba(12, 12, 13, 0.85) 100%);
+}
+
+.panel-accent {
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-edge));
+}
+
+.hairline {
+  border-color: var(--color-edge);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.8rem 1.4rem;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s;
+  white-space: nowrap;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-accent {
+  color: #031b19;
+  background: linear-gradient(180deg, #86d5cd, var(--color-accent) 70%);
+  box-shadow: 0 10px 30px -14px rgba(76, 183, 174, 0.7);
+}
+
+.btn-accent:hover:not(:disabled) {
+  background: linear-gradient(180deg, #a2e2db, #5fc4bb 70%);
+}
+
+.btn-line {
+  border: 1px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
+  color: var(--color-accent-2);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  border-radius: 10px;
+  padding: 1rem 1.6rem;
+}
+
+.btn-line:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.btn-ghost {
+  border: 1px solid var(--color-edge-2);
+  color: var(--color-text);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--color-accent-3);
+}
+
+.field {
+  background: #0f0f10;
+  border: 1px solid var(--color-edge-2);
+  border-radius: 10px;
+}
+
+.field:focus-within {
+  border-color: var(--color-accent-3);
+}
+
+.tab {
+  padding: 0.55rem 1.1rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  color: var(--color-soft);
+  border: 1px solid transparent;
+}
+
+.tab[data-on="true"] {
+  color: var(--color-accent-2);
+  border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #18191a 0%, #232526 50%, #18191a 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  border-radius: 6px;
+}
+
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-up);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-up) 18%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

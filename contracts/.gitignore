@@ -1,0 +1,9 @@
+out/
+cache/
+node_modules/
+lib/
+broadcast/
+deployments/*fork*
+deployments/31337.json
+config/fork.json
+.env

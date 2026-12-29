@@ -1,0 +1,30 @@
+{
+  "addresses": {
+    "usdt0": "0x0200C29006150606B650577BBE7B6248F58470c1",
+    "owner": "0x0000000000000000000000000000000000000000",
+    "guardian": "0x0000000000000000000000000000000000000000",
+    "custodian": "0x0000000000000000000000000000000000000000",
+    "treasury": "0x0000000000000000000000000000000000000000"
+  },
+  "nav": {
+    "maxChangeBps": 1000,
+    "maxAgeSeconds": 3024000,
+    "valuer": "0x0000000000000000000000000000000000000000",
+    "valuerName": ""
+  },
+  "fund": {
+    "mintFeeBps": 50,
+    "redeemFeeBps": 50,
+    "supplyCap": "0",
+    "minDeposit": "10000000"
+  },
+  "income": {
+    "managementBps": 0,
+    "boostBps": 2000,
+    "stakerFeeBps": 5000
+  },
+  "governance": {
+    "timelockDelay": 172800,
+    "proposalThreshold": "1000000000000000000000"
+  }
+}
