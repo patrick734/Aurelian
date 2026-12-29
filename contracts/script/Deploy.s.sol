@@ -128,6 +128,7 @@ contract Deploy is Script {
         vm.serializeAddress(k, "Timelock", address(o.timelock));
         vm.serializeAddress(k, "Governor", address(o.governor));
         string memory json = vm.serializeUint(k, "deployBlock", block.number);
+        vm.createDir("deployments", true); // git does not keep the empty folder in a fresh clone
         string memory path = string.concat("deployments/", vm.envOr("DEPLOY_NAME", vm.toString(block.chainid)), ".json");
         vm.writeJson(json, path);
         console2.log("wrote", path);
