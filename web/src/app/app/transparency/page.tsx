@@ -7,7 +7,7 @@ import { CountUp, Skeleton } from "@/components/Motion";
 import { Photo } from "@/components/Photo";
 import { PageHead } from "@/components/Shell";
 import { Delta, DocLink, Empty, PanelTitle, Row } from "@/components/ui";
-import { ADDR, explorerAddress, ipfs } from "@/lib/config";
+import { TOKEN_LIVE, ADDR, explorerAddress, ipfs } from "@/lib/config";
 import { useData, useNow } from "@/lib/data";
 import { amount, date, pct, short, usd, usdCompact } from "@/lib/format";
 import { attestedValue, navChange, netRent, occupancy, owned, portfolioValue } from "@/lib/metrics";
@@ -271,7 +271,9 @@ export default function Transparency() {
             <Row k="AURE staked" v={p && ADDR.staking ? amount(p.staked) : "—"} />
           </div>
           <p className="mt-4 text-xs leading-relaxed text-mute">
-            Rent and staking start after AURE launches on hookit.fun and the staking contracts are deployed around it. The property registry is live now.
+            {TOKEN_LIVE
+              ? "AURE is live on hookit.fun. Rent and staking start once the staking contracts are deployed. The property registry is live now."
+              : "Rent and staking start after AURE launches on hookit.fun and the staking contracts are deployed around it. The property registry is live now."}
           </p>
         </div>
         <div className="panel p-6">

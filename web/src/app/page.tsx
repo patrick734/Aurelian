@@ -4,12 +4,19 @@ import { Reveal } from "@/components/Motion";
 import { HeroPhoto } from "@/components/site/HeroPhoto";
 import { Photo } from "@/components/Photo";
 import { STOCK } from "@/lib/photos";
+import { ADDR, TOKEN_LIVE } from "@/lib/config";
 import { LiveStats } from "@/components/site/LiveStats";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
 
 const STEPS = [
-  { icon: "coins", t: "Get AURE", d: "AURE launches on hookit.fun, on Ink. The date will be announced; after the launch it trades at whatever price the market sets." },
+  {
+    icon: "coins",
+    t: "Get AURE",
+    d: TOKEN_LIVE
+      ? "AURE is live on hookit.fun, on Ink, and trades at whatever price the market sets."
+      : "AURE launches on hookit.fun, on Ink. The date will be announced; after the launch it trades at whatever price the market sets.",
+  },
   { icon: "stake", t: "Stake it", d: "Stake AURE as stAURE. Unstaking takes a 7-day cooldown." },
   { icon: "building", t: "Earn the rent", d: "Each period the property company sends the net rent in USDT0. It streams to stakers over 30 days, shared by how much each has staked." },
   { icon: "vote", t: "Vote", d: "stAURE carries the votes on how Aurelian is run, through an on-chain governor and a timelock." },
@@ -29,7 +36,11 @@ const PLANNED = [
 ];
 
 const FAQ = [
-  { q: "What is AURE?", a: "Aurelian's token. It launches on hookit.fun, on Ink; the date isn't set yet and will be announced on X. Stake AURE to receive the rent from the portfolio's buildings, paid in USDT0, and to vote on how Aurelian is run." },
+  {
+    q: "What is AURE?",
+    a: TOKEN_LIVE
+      ? `Aurelian's token, live on hookit.fun, on Ink. Its contract address is ${ADDR.aure}; any other token using the name isn't Aurelian's. Stake AURE to receive the rent from the portfolio's buildings, paid in USDT0, and to vote on how Aurelian is run.`
+      : "Aurelian's token. It launches on hookit.fun, on Ink; the date isn't set yet and will be announced on X. Stake AURE to receive the rent from the portfolio's buildings, paid in USDT0, and to vote on how Aurelian is run." },
   { q: "Where does the rent come from?", a: "From the tenants of the buildings the fund owns. The property company collects it, pays the running costs, and sends the net rent to Aurelian's income contract on Ink, which streams it to everyone staking AURE." },
   { q: "Do I earn rent just by holding AURE?", a: "No. Rent goes to staked AURE only. Stake it on the Stake & Yield page; unstaking takes 7 days." },
   { q: "Who values the properties?", a: "Independent valuers, named on-chain. Each valuation comes with the hash and link of the report behind it, and a valuer can't move the portfolio's value by more than a set limit in one update. Valuations are published for transparency; they don't set AURE's price." },
@@ -87,7 +98,7 @@ export default function Home() {
         <Reveal>
           <div className="text-[0.8rem] font-semibold tracking-[0.16em] text-accent uppercase">How it works</div>
           <h2 className="serif mt-3 text-5xl">One token. Real rent.</h2>
-          <p className="mt-4 text-soft">AURE launches on hookit.fun. Date to be announced.</p>
+          <p className="mt-4 text-soft">{TOKEN_LIVE ? "AURE is live on hookit.fun." : "AURE launches on hookit.fun. Date to be announced."}</p>
         </Reveal>
         <div className="mt-12 grid gap-4 lg:grid-cols-[1.05fr_1.6fr]">
           <Reveal className="hidden lg:block">

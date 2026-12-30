@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { DEPLOYED, DOCS_URL, X_URL } from "@/lib/config";
+import { DEPLOYED, DOCS_URL, TOKEN_LIVE, X_URL } from "@/lib/config";
 import { useData } from "@/lib/data";
 import { amount, short, usd } from "@/lib/format";
 import { useWallet } from "@/lib/wallet";
@@ -122,7 +122,7 @@ export function WalletBox() {
           <div className="text-xs text-soft">{me ? "Your AURE" : "Connected"}</div>
           <div className="num mt-0.5 text-xl font-semibold">{me ? `${amount(me.aure + me.staked + me.cooling)} AURE` : short(address)}</div>
           {me && <div className="num text-xs text-accent">{amount(me.staked)} staked · {usd(me.earned)} rent to claim</div>}
-          {!me && p && <div className="text-xs text-mute">AURE launches on hookit.fun</div>}
+          {!me && p && <div className="text-xs text-mute">{TOKEN_LIVE ? "AURE is live on hookit.fun" : "AURE launches on hookit.fun"}</div>}
         </div>
       </div>
       <div className="hidden sm:block">

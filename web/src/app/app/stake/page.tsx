@@ -8,7 +8,7 @@ import { CountUp } from "@/components/Motion";
 import { PageHead } from "@/components/Shell";
 import { AmountInput, PanelTitle, Row, TxNote } from "@/components/ui";
 import { erc20Abi, stakingAbi } from "@/lib/abi";
-import { ADDR, HOOKIT_URL, STAKING_LIVE } from "@/lib/config";
+import { ADDR, HOOKIT_URL, STAKING_LIVE, TOKEN_LIVE } from "@/lib/config";
 import { useData, useNow } from "@/lib/data";
 import { amount, duration, parseUnitsSafe, pct, usd } from "@/lib/format";
 import { rentPer1000, trailingYield } from "@/lib/metrics";
@@ -57,8 +57,10 @@ export default function Stake() {
           <div className="flex items-center gap-4">
             <RingIcon name="clock" size={46} />
             <div>
-              <div className="font-semibold">Staking opens after AURE launches on hookit.fun</div>
-              <div className="text-sm text-soft">The launch date will be announced. Nothing can be staked before then.</div>
+              <div className="font-semibold">{TOKEN_LIVE ? "Staking opens once the staking contracts are deployed" : "Staking opens after AURE launches on hookit.fun"}</div>
+              <div className="text-sm text-soft">
+                {TOKEN_LIVE ? "AURE is live on hookit.fun. The staking contracts will be posted on X and here once deployed and verified." : "The launch date will be announced. Nothing can be staked before then."}
+              </div>
             </div>
           </div>
           <a href={HOOKIT_URL} target="_blank" rel="noreferrer" className="btn btn-line">

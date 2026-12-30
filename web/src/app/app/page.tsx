@@ -142,7 +142,7 @@ export default function Overview() {
             </>
           ) : (
             <Empty icon="coins" title="No rent paid yet">
-              The first payment follows the first property{STAKING_LIVE ? "" : " and the AURE launch on hookit.fun"}. Every payment is recorded here.
+              The first payment follows the first property{STAKING_LIVE ? "" : " and the staking contracts"}. Every payment is recorded here.
             </Empty>
           )}
         </div>

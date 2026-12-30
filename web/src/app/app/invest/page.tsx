@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Icon, RingIcon } from "@/components/Icon";
 import { CountUp, Reveal } from "@/components/Motion";
 import { Photo, STOCK } from "@/components/Photo";
@@ -12,7 +13,13 @@ import { amount, short, usd } from "@/lib/format";
 import { useWallet } from "@/lib/wallet";
 
 const STEPS = [
-  { icon: "coins", t: "Get AURE", d: "AURE launches on hookit.fun, on Ink. After the launch it trades there at whatever price the market sets." },
+  {
+    icon: "coins",
+    t: "Get AURE",
+    d: TOKEN_LIVE
+      ? "AURE is live on hookit.fun, on Ink, and trades there at whatever price the market sets."
+      : "AURE launches on hookit.fun, on Ink. After the launch it trades there at whatever price the market sets.",
+  },
   { icon: "stake", t: "Stake it", d: "Stake AURE as stAURE. Unstaking takes a 7-day cooldown, and staked AURE can't be transferred." },
   { icon: "building", t: "Earn the rent", d: "Each period the property company sends net rent in USDT0. It streams to stakers over 30 days, in proportion to what they stake." },
   { icon: "vote", t: "Vote", d: "stAURE carries the votes on how Aurelian is run, through an on-chain governor and a timelock." },
@@ -48,20 +55,23 @@ export default function GetAure() {
             </h2>
             <p className="mt-5 max-w-lg leading-relaxed text-soft">
               {TOKEN_LIVE
-                ? "Get AURE on hookit.fun, then stake it here to start earning rent."
+                ? STAKING_LIVE
+                  ? "Get AURE on hookit.fun, then stake it here to start earning rent."
+                  : "Get AURE on hookit.fun. Staking for rent opens here once the staking contracts are deployed and verified."
                 : "The launch date isn't set yet. It will be announced on X first. Until then, no AURE exists: any token using the name before the launch isn't Aurelian's."}
             </p>
+            {ADDR.aure && <ContractBox address={ADDR.aure} />}
             <div className="mt-8 flex flex-wrap gap-3">
               <a href={HOOKIT_URL} target="_blank" rel="noreferrer" className="btn btn-accent">
                 {TOKEN_LIVE ? "Get AURE on hookit.fun" : "Visit hookit.fun"} <Icon name="external" size={15} />
               </a>
-              {TOKEN_LIVE ? (
+              {STAKING_LIVE ? (
                 <Link href="/app/stake" className="btn btn-line">
                   Stake to earn rent <Icon name="arrow" size={16} />
                 </Link>
               ) : (
                 <a href={X_URL} target="_blank" rel="noreferrer" className="btn btn-line">
-                  Follow for the date <Icon name="external" size={15} />
+                  {TOKEN_LIVE ? "Updates on X" : "Follow for the date"} <Icon name="external" size={15} />
                 </a>
               )}
             </div>
@@ -138,6 +148,35 @@ export default function GetAure() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The one AURE contract address, in full, with copy and explorer links. */
+function ContractBox({ address }: { address: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard blocked: the address is still selectable */
+    }
+  };
+  return (
+    <div className="mt-6 rounded-xl border border-accent/40 bg-black/30 p-4">
+      <div className="text-xs tracking-[0.14em] text-mute uppercase">AURE contract address (Ink)</div>
+      <div className="num mt-2 font-mono text-[0.95rem] break-all select-all text-accent-2">{address}</div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={copy} className="btn btn-line !px-3 !py-1.5 text-xs">
+          {copied ? "Copied" : "Copy address"}
+        </button>
+        <a href={explorerAddress(address)} target="_blank" rel="noreferrer" className="btn btn-ghost !px-3 !py-1.5 text-xs">
+          View on explorer <Icon name="external" size={13} />
+        </a>
+      </div>
+      <div className="mt-3 text-xs text-mute">Any other address using the AURE name isn&apos;t Aurelian&apos;s.</div>
     </div>
   );
 }

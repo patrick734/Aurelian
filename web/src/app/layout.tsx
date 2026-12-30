@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Providers } from "@/components/Providers";
-import { SITE_URL } from "@/lib/config";
+import { SITE_URL, TOKEN_LIVE } from "@/lib/config";
 import "./globals.css";
 
 const title = "Aurelian · Tokenized real estate on Ink";
-const description = "Rent from real buildings, on Ink. Stake $AURE to earn it in USDT0; every property, valuation and payment is published on-chain. $AURE launches on hookit.fun.";
+const description = `Rent from real buildings, on Ink. Stake $AURE to earn it in USDT0; every property, valuation and payment is published on-chain. $AURE ${TOKEN_LIVE ? "is live" : "launches"} on hookit.fun.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
