@@ -20,9 +20,22 @@ AURE is a plain token created by the hookit.fun launch. These contracts do not m
 
 ## What is live now
 
-The `PropertyRegistry` on Ink mainnet (`0x1A7497Ef1a4524bfA58C854713afd287E7E4D251`) is kept: it has no link to the token. Everything else is deployed by `script/Deploy.s.sol` once AURE exists on hookit.fun.
+Everything runs on Ink mainnet:
 
-An earlier version minted AURE against USDT0 at NAV. Its contracts are retired and listed in `contracts/deployments/57073-v1-retired.json`. No NAV was ever posted to them, so their minting never opened and no AURE was ever created.
+| Contract | Address |
+| --- | --- |
+| AURE token (hookit.fun) | `0xE1b56E37b351481c88171F86d9c1EbB13B7Dd9f8` |
+| StakedAurelian (stAURE) | `0x2646c7399eF566ffb7fFfD2E5EB7cf406d02758D` |
+| IncomeRouter | `0x944BC5B346baf630Bf2Dfc1cC59Ca58383014641` |
+| PropertyRegistry | `0x1A7497Ef1a4524bfA58C854713afd287E7E4D251` |
+| NavOracle | `0xCD3aa14f7aE51A116354A130F284e7f9cBB9FC47` |
+| AureDrop | `0x8Af1DF8efebE231D7F95d8146DCE81a82AF813A6` |
+| AurelianGovernor | `0xfaBc9Bf4d5FA483D607e3C883289A08418287E5c` |
+| TimelockController | `0xd38f0D7C0177383f18FfE78a6CAb36EBAaf62215` |
+
+Staking is open. No property is listed and no rent has been paid yet; the first property goes on-chain only once it is really owned. Day-to-day owner jobs (listing a property, posting valuations, sending rent) are in [OPERATIONS.md](OPERATIONS.md).
+
+An earlier version minted AURE against USDT0 at NAV. Its contracts are retired and listed in `contracts/deployments/57073-v1-retired.json`. No NAV was ever posted to them, so their minting never opened and no AURE was ever created from them.
 
 ## Repository
 
@@ -39,6 +52,8 @@ docs/        launch plan and X posts
 cd contracts && npm install && forge install foundry-rs/forge-std@v1.18.0 --no-git && forge test
 cd web && npm install && npm run dev
 ```
+
+`web/e2e/stake.e2e.cjs` drives the Stake & Yield page on an Ink fork with a test wallet: stake, rent, claim, cooldown and withdraw, each checked on-chain. Its header says how to run it.
 
 The site reads everything from Ink in the browser (multicall every 20 seconds). There is no server or database. Parts whose contracts aren't deployed yet show "Launching on hookit.fun" and stay disabled.
 

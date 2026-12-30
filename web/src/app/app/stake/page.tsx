@@ -11,7 +11,7 @@ import { erc20Abi, stakingAbi } from "@/lib/abi";
 import { ADDR, HOOKIT_URL, STAKING_LIVE, TOKEN_LIVE } from "@/lib/config";
 import { useData, useNow } from "@/lib/data";
 import { amount, duration, parseUnitsSafe, pct, usd } from "@/lib/format";
-import { rentPer1000, trailingYield } from "@/lib/metrics";
+import { rentNextDays, rentPer1000, trailingYield } from "@/lib/metrics";
 import { useTx } from "@/lib/tx";
 import { useWallet } from "@/lib/wallet";
 
@@ -26,7 +26,7 @@ export default function Stake() {
   const per1000 = p ? rentPer1000(p, now) : null;
   const portfolioYield = p ? trailingYield(p, now) : null;
   const share = me && p && p.staked > 0 ? me.staked / p.staked : 0;
-  const monthly = me && p && p.staked > 0 && p.streamEnd > now ? (p.streamRate * 30 * 86400 * me.staked) / p.staked : me ? 0 : null;
+  const monthly = me && p ? rentNextDays(p, me.staked, now) : null;
 
   const raw = parseUnitsSafe(text, 18);
   const max = tab === "stake" ? me?.aureRaw : me?.stakedRaw;

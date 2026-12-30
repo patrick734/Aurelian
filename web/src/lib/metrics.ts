@@ -52,6 +52,13 @@ export function rentPer1000(p: Pick<Protocol, "streamRate" | "streamEnd" | "stak
   return (p.streamRate * YEAR * 1000) / p.staked;
 }
 
+/** USDT0 a staker of `staked` receives over the next `days`, at the current stream, stopping where the stream ends. */
+export function rentNextDays(p: Pick<Protocol, "streamRate" | "streamEnd" | "staked">, staked: number, now: number, days = 30): number {
+  if (p.staked <= 0 || staked <= 0 || p.streamRate <= 0 || now >= p.streamEnd) return 0;
+  const seconds = Math.min(p.streamEnd - now, days * 86400);
+  return (p.streamRate * seconds * staked) / p.staked;
+}
+
 /** Share of owned value by property type, from the latest valuations. */
 export function allocation(props: Property[]): { kind: Property["kind"]; value: number; share: number }[] {
   const by = new Map<Property["kind"], number>();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allocation, attestedValue, navChange, occupancy, portfolioValue, rentPer1000, trailingYield } from "../src/lib/metrics";
+import { allocation, attestedValue, navChange, occupancy, portfolioValue, rentNextDays, rentPer1000, trailingYield } from "../src/lib/metrics";
 import type { Distribution, Property, Report } from "../src/lib/protocol";
 
 const DAY = 86400;
@@ -45,6 +45,16 @@ describe("metrics", () => {
     expect(rentPer1000({ streamRate: 1, streamEnd: now + 1, staked: 0 }, now)).toBeNull();
     expect(rentPer1000({ streamRate: 1, streamEnd: now - 1, staked: 100 }, now)).toBe(0);
     expect(rentPer1000({ streamRate: 1, streamEnd: now + 1, staked: 10_000 }, now)).toBeCloseTo((365 * DAY) / 10);
+  });
+
+  it("rent over the next 30 days stops where the stream ends", () => {
+    // $500 streaming over 30 days, 15 days left, holder has all 1,000 staked: $250 left, not $500
+    const p = { streamRate: 500 / (30 * DAY), streamEnd: now + 15 * DAY, staked: 1_000 };
+    expect(rentNextDays(p, 1_000, now)).toBeCloseTo(250);
+    expect(rentNextDays(p, 250, now)).toBeCloseTo(62.5);
+    expect(rentNextDays({ ...p, streamEnd: now + 60 * DAY }, 1_000, now)).toBeCloseTo(500);
+    expect(rentNextDays({ ...p, streamEnd: now - 1 }, 1_000, now)).toBe(0);
+    expect(rentNextDays(p, 0, now)).toBe(0);
   });
 
   it("NAV change compares with the entry at or before the window", () => {
