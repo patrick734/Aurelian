@@ -11,6 +11,7 @@ import {StakedAurelian} from "../src/StakedAurelian.sol";
 import {IncomeRouter} from "../src/IncomeRouter.sol";
 import {AureDrop} from "../src/AureDrop.sol";
 import {AurelianGovernor} from "../src/AurelianGovernor.sol";
+import {GovSetup} from "./GovSetup.sol";
 
 /// @notice Deploys Aurelian around the $AURE token launched on hookit.fun, and writes the addresses to
 /// deployments/<chain>.json. Run it once $AURE exists:
@@ -18,8 +19,9 @@ import {AurelianGovernor} from "../src/AurelianGovernor.sol";
 /// `addresses.aure` is the hookit.fun token. `addresses.registry` is the PropertyRegistry already on
 /// Ink (it has no link to the token, so it is kept); leave it zero to deploy a new one.
 /// The deployer wires everything up, then hands ownership to `addresses.owner`, which must call
-/// acceptOwnership() on each contract (printed at the end) unless it is the deployer itself.
-contract Deploy is Script {
+/// acceptOwnership() on each contract (printed at the end) unless it is the deployer itself. The IncomeRouter
+/// goes to the governance timelock instead (see GovSetup).
+contract Deploy is Script, GovSetup {
     struct Out {
         IERC20 aure;
         NavOracle oracle;
@@ -80,21 +82,15 @@ contract Deploy is Script {
             else console2.log("Registry owner: call setAttester(valuer, name) on the PropertyRegistry");
         }
 
-        // governance: stAURE votes, a timelock that anyone can execute once it has passed
-        address[] memory none = new address[](0);
-        address[] memory anyone = new address[](1);
-        o.timelock = new TimelockController(u(".governance.timelockDelay"), none, anyone, me);
-        o.governor = new AurelianGovernor(o.staking, o.timelock, u(".governance.proposalThreshold"));
-        o.timelock.grantRole(o.timelock.PROPOSER_ROLE(), address(o.governor));
-        o.timelock.grantRole(o.timelock.CANCELLER_ROLE(), address(o.governor));
-        o.timelock.renounceRole(o.timelock.DEFAULT_ADMIN_ROLE(), me);
+        // governance: stAURE votes; the IncomeRouter (fee, treasury, payers) belongs to the timelock
+        (o.timelock, o.governor) =
+            _governance(o.staking, o.router, me, u(".governance.proposalThreshold"), u(".governance.timelockDelay"));
     }
 
     function handOver(Out memory o, address me, address owner) internal {
         if (owner == me) return;
         o.oracle.transferOwnership(owner);
         if (o.newRegistry) o.registry.transferOwnership(owner);
-        o.router.transferOwnership(owner);
         o.drop.transferOwnership(owner);
     }
 
@@ -113,6 +109,6 @@ contract Deploy is Script {
         string memory path = string.concat("deployments/", vm.envOr("DEPLOY_NAME", vm.toString(block.chainid)), ".json");
         vm.writeJson(json, path);
         console2.log("wrote", path);
-        console2.log("Owner: call acceptOwnership() on NavOracle, IncomeRouter, AureDrop (and PropertyRegistry if new)");
+        if (a(".addresses.owner") != msg.sender) console2.log("Owner: call acceptOwnership() on NavOracle, AureDrop (and PropertyRegistry if new)");
     }
 }

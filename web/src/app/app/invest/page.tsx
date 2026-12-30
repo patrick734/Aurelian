@@ -22,7 +22,7 @@ const STEPS = [
   },
   { icon: "stake", t: "Stake it", d: "Stake AURE as stAURE. Unstaking takes a 7-day cooldown, and staked AURE can't be transferred." },
   { icon: "building", t: "Earn the rent", d: "Each period the property company sends net rent in USDT0. It streams to stakers over 30 days, in proportion to what they stake." },
-  { icon: "vote", t: "Vote", d: "stAURE carries the votes on how Aurelian is run, through an on-chain governor and a timelock." },
+  { icon: "vote", t: "Vote", d: "stAURE is the vote in an on-chain governor. Proposals set the rent router: the management fee (max 20%), where fees go and who may send rent. A passed proposal waits 2 days in a timelock." },
 ];
 
 export default function GetAure() {

@@ -69,16 +69,32 @@ cast send 0x944BC5B346baf630Bf2Dfc1cC59Ca58383014641 "distributeRent(uint256,uin
 
 The rent streams to stakers over the next 30 days. If nobody is staking, it waits for the first staker.
 
+## Governance
+
+Who runs what:
+
+| Contract | Run by | What it controls |
+| --- | --- | --- |
+| Rent router | Timelock, by stAURE vote | Management fee (max 20%), fee recipient, rent payers |
+| Property registry | Owner wallet | Listing properties, naming attesters |
+| Valuation oracle | Owner wallet | Naming valuers, valuations |
+| Rewards drop | Owner wallet | Publishing AURE drops |
+
+A proposal needs 1,000 staked AURE. Voting opens 2 days later and lasts 5 days; it passes with more For than Against and For + Abstain at 5% of staked AURE or more. Then anyone queues it, and 2 days later anyone runs it. All of this is on the Govern page.
+
+The first governor (`0xfaBc9Bf4d5FA483D607e3C883289A08418287E5c`) and timelock (`0xd38f0D7C0177383f18FfE78a6CAb36EBAaf62215`) never owned anything and are retired; `script/Governance.s.sol` replaced them and handed the rent router over.
+
 ## Checks anyone can run
 
 ```
 cast call 0x2646c7399eF566ffb7fFfD2E5EB7cf406d02758D "totalSupply()(uint256)" --rpc-url https://rpc-gel.inkonchain.com
 cast call 0x1A7497Ef1a4524bfA58C854713afd287E7E4D251 "propertyCount()(uint256)" --rpc-url https://rpc-gel.inkonchain.com
 cast call 0x944BC5B346baf630Bf2Dfc1cC59Ca58383014641 "distributionCount()(uint256)" --rpc-url https://rpc-gel.inkonchain.com
+cast call 0x944BC5B346baf630Bf2Dfc1cC59Ca58383014641 "owner()(address)" --rpc-url https://rpc-gel.inkonchain.com
 ```
 
 ## Rules
 
 - Nothing goes on-chain about a building before it is really owned and its documents are real.
-- The management fee is 0%. Any change (`setManagementFee`, max 20%) is announced first.
-- Before a release, run the browser test in `web/e2e/stake.e2e.cjs` against a fork.
+- The management fee is 0%. The fee (max 20%), the fee recipient and the list of rent payers belong to the timelock: only a passed stAURE vote can change them, on the site's Govern page, and it then waits 2 days. The owner wallet cannot.
+- Before a release, run the browser tests in `web/e2e/stake.e2e.cjs` and `web/e2e/govern.e2e.cjs` against a fork.

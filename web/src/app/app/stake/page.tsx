@@ -51,7 +51,7 @@ export default function Stake() {
 
   return (
     <div>
-      <PageHead title="Stake & Yield" sub="Stake AURE to earn the portfolio's rent in USDT0, and a vote on how Aurelian is run." />
+      <PageHead title="Stake & Yield" sub="Stake AURE to earn the portfolio's rent in USDT0, and a vote on its fee settings." />
       {!STAKING_LIVE && (
         <div className="panel mb-5 flex flex-col items-start justify-between gap-4 !border-accent/40 p-5 sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">

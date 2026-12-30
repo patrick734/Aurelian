@@ -19,7 +19,7 @@ const STEPS = [
   },
   { icon: "stake", t: "Stake it", d: "Stake AURE as stAURE. Unstaking takes a 7-day cooldown." },
   { icon: "building", t: "Earn the rent", d: "Each period the property company sends the net rent in USDT0. It streams to stakers over 30 days, shared by how much each has staked." },
-  { icon: "vote", t: "Vote", d: "stAURE carries the votes on how Aurelian is run, through an on-chain governor and a timelock." },
+  { icon: "vote", t: "Vote", d: "stAURE is the vote in an on-chain governor. Proposals set the rent router: the management fee (max 20%), where fees go and who may send rent. A passed proposal waits 2 days in a timelock." },
 ];
 
 const PROOF = [
@@ -39,8 +39,8 @@ const FAQ = [
   {
     q: "What is AURE?",
     a: TOKEN_LIVE
-      ? `Aurelian's token, live on hookit.fun, on Ink. Its contract address is ${ADDR.aure}; any other token using the name isn't Aurelian's. Stake AURE to receive the rent from the portfolio's buildings, paid in USDT0, and to vote on how Aurelian is run.`
-      : "Aurelian's token. It launches on hookit.fun, on Ink; the date isn't set yet and will be announced on X. Stake AURE to receive the rent from the portfolio's buildings, paid in USDT0, and to vote on how Aurelian is run." },
+      ? `Aurelian's token, live on hookit.fun, on Ink. Its contract address is ${ADDR.aure}; any other token using the name isn't Aurelian's. Stake AURE to receive the rent from the portfolio's buildings, paid in USDT0, and to vote on its fee settings.`
+      : "Aurelian's token. It launches on hookit.fun, on Ink; the date isn't set yet and will be announced on X. Stake AURE to receive the rent from the portfolio's buildings, paid in USDT0, and to vote on its fee settings." },
   { q: "Where does the rent come from?", a: "From the tenants of the buildings the fund owns. The property company collects it, pays the running costs, and sends the net rent to Aurelian's income contract on Ink, which streams it to everyone staking AURE." },
   { q: "Do I earn rent just by holding AURE?", a: "No. Rent goes to staked AURE only. Stake it on the Stake & Yield page; unstaking takes 7 days." },
   { q: "Who values the properties?", a: "Independent valuers, named on-chain. Each valuation comes with the hash and link of the report behind it, and a valuer can't move the portfolio's value by more than a set limit in one update. Valuations are published for transparency; they don't set AURE's price." },

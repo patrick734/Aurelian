@@ -15,7 +15,7 @@ AURE is a plain token created by the hookit.fun launch. These contracts do not m
 | Valuations | A named, independent valuer posts the value of the whole portfolio with the hash and link of the report. Moves above a set limit need the owner. Published for transparency; it does not set AURE's price. | `NavOracle` |
 | Rent | The property company sends net rent in USDT0. An optional management fee (capped at 20%) goes to the treasury; the rest goes to stakers. | `IncomeRouter` |
 | Stake | Stake AURE as stAURE (non-transferable, with votes). Rent streams to stakers over 30 days from each payment. 7-day cooldown to unstake. Works with any ERC20 and credits only what arrives, so a transfer fee can't leave it short. | `StakedAurelian` |
-| Govern | stAURE holders vote; changes run through a 2-day timelock. | `AurelianGovernor` |
+| Govern | stAURE holders vote on the rent router: the management fee (max 20%), where fees go and who may send rent. Passed proposals wait 2 days in a timelock. Listing properties and valuations stay with the owner wallet. | `AurelianGovernor` |
 | Rewards | Cumulative Merkle drops of AURE; each new root goes live 48 hours after it is proposed. | `AureDrop` |
 
 ## What is live now
@@ -40,8 +40,8 @@ An earlier version minted AURE against USDT0 at NAV. Its contracts are retired a
 ## Repository
 
 ```
-contracts/   Foundry project: contracts, tests (unit, fuzz, Ink mainnet fork) and the deploy script
-web/         Next.js site: landing page, app (Overview, Get AURE, Stake & Yield, Properties, Proof of Performance), terms
+contracts/   Foundry project: contracts, tests (unit, fuzz, Ink mainnet fork), the deploy script and the governance handover script
+web/         Next.js site: landing page, app (Overview, Get AURE, Stake & Yield, Govern, Properties, Proof of Performance), terms
 scripts/     sync-deployment.mjs copies deployed addresses into the site
 docs/        launch plan and X posts
 ```

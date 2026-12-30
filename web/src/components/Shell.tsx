@@ -15,6 +15,7 @@ const NAV = [
   { href: "/app", label: "Overview", icon: "overview" },
   { href: "/app/invest", label: "Get AURE", icon: "invest" },
   { href: "/app/stake", label: "Stake & Yield", icon: "stake" },
+  { href: "/app/govern", label: "Govern", icon: "vote" },
   { href: "/app/properties", label: "Properties", icon: "building" },
   { href: "/app/transparency", label: "Proof of Performance", icon: "shield" },
 ];

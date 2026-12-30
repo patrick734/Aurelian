@@ -13,6 +13,9 @@ import {IncomeRouter} from "../src/IncomeRouter.sol";
 import {AureDrop} from "../src/AureDrop.sol";
 import {AurelianGovernor} from "../src/AurelianGovernor.sol";
 import {MockAURE, FeeOnTransferToken} from "./mocks/MockAURE.sol";
+import {GovSetup} from "../script/GovSetup.sol";
+import {IGovernor} from "@openzeppelin/contracts/governance/IGovernor.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
 contract TestUSD is ERC20 {
     constructor() ERC20("Test USD", "tUSD") {}
@@ -85,7 +88,7 @@ abstract contract AurelianSetup is Test {
     }
 }
 
-contract AurelianTest is AurelianSetup {
+contract AurelianTest is AurelianSetup, GovSetup {
     TestUSD tusd;
 
     function setUp() public {
@@ -324,6 +327,68 @@ contract AurelianTest is AurelianSetup {
         vm.warp(vm.getBlockTimestamp() + 1);
         assertEq(gov.getVotes(alice, block.timestamp - 1), 20e18);
         assertEq(gov.quorum(block.timestamp - 1), 1e18); // 5% of 20
+    }
+
+    /// The router's owner hands it to a fresh timelock; after that only a vote can change the fee,
+    /// the owner keeps no power, and proposals can be listed from the governor itself.
+    function test_governanceRunsTheRouter() public {
+        vm.prank(owner);
+        router.transferOwnership(address(this)); // stand-in for the deployer running Governance.s.sol
+        vm.prank(address(this));
+        router.acceptOwnership();
+        (TimelockController tl, AurelianGovernor gov) = _governance(staking, router, address(this), 1000e18, 2 days);
+
+        assertEq(router.owner(), address(tl));
+        assertEq(tl.getMinDelay(), 2 days);
+        assertFalse(tl.hasRole(tl.DEFAULT_ADMIN_ROLE(), address(this)));
+        assertTrue(tl.hasRole(tl.PROPOSER_ROLE(), address(gov)));
+        assertTrue(tl.hasRole(tl.EXECUTOR_ROLE(), address(0)));
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, address(this)));
+        router.setManagementFee(1000);
+
+        buy(alice, 5_000e18);
+        stake(alice, 5_000e18);
+        buy(bob, 500e18);
+        stake(bob, 500e18);
+        vm.warp(vm.getBlockTimestamp() + 1);
+
+        address[] memory t = new address[](1);
+        t[0] = address(router);
+        uint256[] memory v = new uint256[](1);
+        bytes[] memory c = new bytes[](1);
+        c[0] = abi.encodeCall(IncomeRouter.setManagementFee, (200));
+        string memory desc = "Set the management fee to 2%";
+
+        vm.prank(bob); // 500 stAURE is under the 1,000 threshold
+        vm.expectRevert();
+        gov.propose(t, v, c, desc);
+
+        vm.prank(alice);
+        uint256 id = gov.propose(t, v, c, desc);
+        assertEq(gov.proposalCount(), 1);
+        (uint256 pid, address[] memory t2,, bytes[] memory c2, bytes32 dh) = gov.proposalDetailsAt(0);
+        assertEq(pid, id);
+        assertEq(t2[0], address(router));
+        assertEq(keccak256(c2[0]), keccak256(c[0]));
+        assertEq(dh, keccak256(bytes(desc)));
+
+        vm.warp(vm.getBlockTimestamp() + 2 days + 1);
+        assertEq(uint8(gov.state(id)), uint8(IGovernor.ProposalState.Active));
+        vm.prank(alice);
+        gov.castVote(id, 1);
+        vm.prank(bob);
+        gov.castVote(id, 0);
+        vm.warp(vm.getBlockTimestamp() + 5 days + 1);
+        assertEq(uint8(gov.state(id)), uint8(IGovernor.ProposalState.Succeeded));
+
+        gov.queue(id);
+        vm.expectRevert();
+        gov.execute(id); // still in the 2-day timelock
+        vm.warp(vm.getBlockTimestamp() + 2 days + 1);
+        vm.prank(bob); // anyone can execute
+        gov.execute(id);
+        assertEq(router.managementBps(), 200);
+        assertEq(uint8(gov.state(id)), uint8(IGovernor.ProposalState.Executed));
     }
 
     // ------------------------------------------------------------------ fuzz

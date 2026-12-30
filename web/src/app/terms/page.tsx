@@ -48,7 +48,7 @@ const SECTIONS: { h: string; p: string[] }[] = [
     h: "Smart contracts and records",
     p: [
       "Aurelian runs on smart contracts on Ink. Contracts can contain errors, and transactions on a blockchain cannot be reversed. The on-chain record shows what was published and by whom; it does not by itself prove that the underlying documents are accurate.",
-      "The owner can add valuers and attesters, list properties, choose who may send rent, and set a management fee of up to 20% of rent, the limit fixed in the contracts. Unstaking takes a 7-day cooldown.",
+      "The team wallet can add valuers and attesters, list properties and publish reward drops. The management fee (at most 20% of rent, the limit fixed in the contracts), where fees go and who may send rent are set by stAURE votes through the governor, after a 2-day timelock. Unstaking takes a 7-day cooldown.",
     ],
   },
   {

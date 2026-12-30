@@ -3,6 +3,7 @@ pragma solidity 0.8.26;
 
 import {Governor} from "@openzeppelin/contracts/governance/Governor.sol";
 import {GovernorSettings} from "@openzeppelin/contracts/governance/extensions/GovernorSettings.sol";
+import {GovernorStorage} from "@openzeppelin/contracts/governance/extensions/GovernorStorage.sol";
 import {GovernorCountingSimple} from "@openzeppelin/contracts/governance/extensions/GovernorCountingSimple.sol";
 import {GovernorVotes} from "@openzeppelin/contracts/governance/extensions/GovernorVotes.sol";
 import {GovernorVotesQuorumFraction} from
@@ -13,10 +14,12 @@ import {IVotes} from "@openzeppelin/contracts/governance/utils/IVotes.sol";
 
 /// @title AurelianGovernor
 /// @notice stAURE votes. Proposals wait 2 days, voting runs 5 days, 5% of staked supply must take part,
-///         and passed proposals then sit in the timelock before they run.
+///         and passed proposals then sit in the timelock before they run. Proposals are kept on-chain
+///         (GovernorStorage), so the site can list them without searching event logs.
 contract AurelianGovernor is
     Governor,
     GovernorSettings,
+    GovernorStorage,
     GovernorCountingSimple,
     GovernorVotes,
     GovernorVotesQuorumFraction,
@@ -48,6 +51,14 @@ contract AurelianGovernor is
 
     function proposalNeedsQueuing(uint256 id) public view override(Governor, GovernorTimelockControl) returns (bool) {
         return super.proposalNeedsQueuing(id);
+    }
+
+    function _propose(address[] memory t, uint256[] memory v, bytes[] memory c, string memory d, address proposer)
+        internal
+        override(Governor, GovernorStorage)
+        returns (uint256)
+    {
+        return super._propose(t, v, c, d, proposer);
     }
 
     function _queueOperations(uint256 id, address[] memory t, uint256[] memory v, bytes[] memory c, bytes32 d)
