@@ -10,8 +10,8 @@ Owner jobs on Ink mainnet, as `cast` commands. Run them on the server where the 
 | Staking (stAURE) | `0x2646c7399eF566ffb7fFfD2E5EB7cf406d02758D` |
 | Rent router | `0x944BC5B346baf630Bf2Dfc1cC59Ca58383014641` |
 | Rewards drop | `0x8Af1DF8efebE231D7F95d8146DCE81a82AF813A6` |
-| Governor | `0xfaBc9Bf4d5FA483D607e3C883289A08418287E5c` |
-| Timelock (2 days) | `0xd38f0D7C0177383f18FfE78a6CAb36EBAaf62215` |
+| Governor | `0xF3eaA32F2C2Bd63ae62dd2BdE433C358DC2385c9` |
+| Timelock (2 days, owns the rent router) | `0xdcE223e213f97B090b2608006e6D7CeD5491fc37` |
 | USDT0 | `0x0200C29006150606B650577BBE7B6248F58470c1` |
 
 Owner, rent payer and treasury: `0xfa5A4A82a5FD0cEde61be891341E6570A4D8Fd08`.
@@ -82,7 +82,7 @@ Who runs what:
 
 A proposal needs 1,000 staked AURE. Voting opens 2 days later and lasts 5 days; it passes with more For than Against and For + Abstain at 5% of staked AURE or more. Then anyone queues it, and 2 days later anyone runs it. All of this is on the Govern page.
 
-The first governor (`0xfaBc9Bf4d5FA483D607e3C883289A08418287E5c`) and timelock (`0xd38f0D7C0177383f18FfE78a6CAb36EBAaf62215`) never owned anything and are retired; `script/Governance.s.sol` replaced them and handed the rent router over.
+The first governor (`0xfaBc9Bf4d5FA483D607e3C883289A08418287E5c`) and timelock (`0xd38f0D7C0177383f18FfE78a6CAb36EBAaf62215`) never owned anything and are retired (`contracts/deployments/57073-governance-v1-retired.json`); `script/Governance.s.sol` replaced them and handed the rent router over at block 65147798.
 
 ## Checks anyone can run
 

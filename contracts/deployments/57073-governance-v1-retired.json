@@ -1,0 +1,5 @@
+{
+  "note": "First governor and timelock, deployed with the staking contracts. They never owned any contract and are retired; script/Governance.s.sol replaced them at block 65147798.",
+  "AurelianGovernor": "0xfaBc9Bf4d5FA483D607e3C883289A08418287E5c",
+  "TimelockController": "0xd38f0D7C0177383f18FfE78a6CAb36EBAaf62215"
+}

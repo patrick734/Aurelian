@@ -30,12 +30,12 @@ Everything runs on Ink mainnet:
 | PropertyRegistry | `0x1A7497Ef1a4524bfA58C854713afd287E7E4D251` |
 | NavOracle | `0xCD3aa14f7aE51A116354A130F284e7f9cBB9FC47` |
 | AureDrop | `0x8Af1DF8efebE231D7F95d8146DCE81a82AF813A6` |
-| AurelianGovernor | `0xfaBc9Bf4d5FA483D607e3C883289A08418287E5c` |
-| TimelockController | `0xd38f0D7C0177383f18FfE78a6CAb36EBAaf62215` |
+| AurelianGovernor | `0xF3eaA32F2C2Bd63ae62dd2BdE433C358DC2385c9` |
+| TimelockController | `0xdcE223e213f97B090b2608006e6D7CeD5491fc37` |
 
-Staking is open. No property is listed and no rent has been paid yet; the first property goes on-chain only once it is really owned. Day-to-day owner jobs (listing a property, posting valuations, sending rent) are in [OPERATIONS.md](OPERATIONS.md).
+Staking is open, and the rent router (fee, fee recipient, rent payers) is run by stAURE votes through the timelock. No property is listed and no rent has been paid yet; the first property goes on-chain only once it is really owned. Day-to-day owner jobs (listing a property, posting valuations, sending rent) are in [OPERATIONS.md](OPERATIONS.md).
 
-An earlier version minted AURE against USDT0 at NAV. Its contracts are retired and listed in `contracts/deployments/57073-v1-retired.json`. No NAV was ever posted to them, so their minting never opened and no AURE was ever created from them.
+An earlier version minted AURE against USDT0 at NAV. Its contracts are retired and listed in `contracts/deployments/57073-v1-retired.json`. The first governor and timelock, which never owned anything, are listed in `contracts/deployments/57073-governance-v1-retired.json`. No NAV was ever posted to them, so their minting never opened and no AURE was ever created from them.
 
 ## Repository
 
